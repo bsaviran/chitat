@@ -23,6 +23,7 @@ const ALIYOT = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי'
 
 const today = HEB.dateToJdn(new Date());
 let day = today;                           // היום הפתוח (jdn)
+let mode = 'daily';                        // 'daily' — שיעור יומי, 'general' — קריאה כללית (general.js)
 let part = 0;                              // החלק הפתוח ב-PARTS
 let view = HEB.fromJdn(today);             // החודש המוצג בלוח {y, m}
 let PARASHOT = null, RAMBAM = null;
@@ -129,28 +130,33 @@ function verseHtml(v, n, perek) {
 }
 const heading = t => `<div class="unit-heading">${t}</div>`;
 
+// קטע מהחומש עם רש״י: {p:[פרשות], from, to} — from/to = עליות (0–6)
+async function chumashHtml(s) {
+    const first = PARASHOT.parashot[s.p[0]], next = PARASHOT.parashot[s.p[s.p.length - 1] + 1];
+    const starts = s.p.length > 1 ? PARASHOT.combined[s.p[0]] : first.a;
+    const book = await data(`chumash-${first.b}`);
+    // הפסוק שאחרי סוף השיעור: העליה הבאה, הפרשה הבאה או סוף החומש
+    const end = starts[s.to + 1] || (next && next.b === first.b ? next.a[0] : [book.ch.length + 1, 1]);
+    let [c, v] = starts[s.from], out = '', fresh = true;
+    while (c < end[0] || (c === end[0] && v < end[1])) {
+        const aliyah = starts.findIndex(a => a[0] === c && a[1] === v);
+        if (aliyah >= 0) out += heading(`${parashaName(s.p)} · ${ALIYOT[aliyah]}`);
+        out += verseHtml(book.ch[c - 1][v - 1], v, fresh || v === 1 ? c : 0);
+        const rashi = book.rashi[c - 1][v - 1];
+        if (rashi.length) out += `<div class="rashi"><div class="rashi-label">רש״י</div>${rashi.map(r => `<p>${r}</p>`).join('')}</div>`;
+        fresh = false;
+        if (v < book.ch[c - 1].length) v++;
+        else { c++; v = 1; }
+    }
+    return out;
+}
+const psalmHtml = (psalm, vFrom = 1, vTo) => psalm.slice(vFrom - 1, vTo).map((v, i) => verseHtml(v, vFrom + i)).join('');
+const paragraphs = text => text.split('\n').filter(x => x.trim()).map(x => `<p>${x}</p>`).join('');
+
 const BUILD = {
     async chumash(jdn) {
         const shiur = PARASHA.forDay(jdn);
-        const html = await Promise.all(shiur.map(async s => {
-            const first = PARASHOT.parashot[s.p[0]], next = PARASHOT.parashot[s.p[s.p.length - 1] + 1];
-            const starts = s.p.length > 1 ? PARASHOT.combined[s.p[0]] : first.a;
-            const book = await data(`chumash-${first.b}`);
-            // הפסוק שאחרי סוף השיעור: העליה הבאה, הפרשה הבאה או סוף החומש
-            const end = starts[s.to + 1] || (next && next.b === first.b ? next.a[0] : [book.ch.length + 1, 1]);
-            let [c, v] = starts[s.from], out = '', fresh = true;
-            while (c < end[0] || (c === end[0] && v < end[1])) {
-                const aliyah = starts.findIndex(a => a[0] === c && a[1] === v);
-                if (aliyah >= 0) out += heading(`${parashaName(s.p)} · ${ALIYOT[aliyah]}`);
-                out += verseHtml(book.ch[c - 1][v - 1], v, fresh || v === 1 ? c : 0);
-                const rashi = book.rashi[c - 1][v - 1];
-                if (rashi.length) out += `<div class="rashi"><div class="rashi-label">רש״י</div>${rashi.map(r => `<p>${r}</p>`).join('')}</div>`;
-                fresh = false;
-                if (v < book.ch[c - 1].length) v++;
-                else { c++; v = 1; }
-            }
-            return out;
-        }));
+        const html = await Promise.all(shiur.map(chumashHtml));
         return {
             title: shiur.map(s => `פרשת ${parashaName(s.p)}`).join(' · '),
             subtitle: `חומש עם רש״י · ${shiur.map(aliyotText).join(' · ')}`,
@@ -164,7 +170,7 @@ const BUILD = {
         let html = '';
         for (let n = from; n <= to; n++) {
             html += heading(`פרק ${toGematria(n)}`) +
-                psalms[n - 1].slice(vFrom - 1, vTo).map((v, i) => verseHtml(v, vFrom + i)).join('');
+                psalmHtml(psalms[n - 1], vFrom, vTo);
             // סימון לכל פרק; ביום של פרק אחד מספיק הכפתור שבסוף
             if (from !== to) html += `<div class="psalm-read"><button class="btn-psalm" data-psalm="${n}" onclick="togglePsalm(${n})"></button></div>`;
         }
@@ -193,7 +199,7 @@ const BUILD = {
         const days = await data('hayomyom'), keys = hayomYomKeys(jdn);
         const names = ['כ״ט חשון', 'א׳ כסלו'];       // ל' חשון: קוראים את שני הימים הסמוכים
         const html = keys.map((k, i) => (keys.length > 1 ? heading(names[i]) : '') +
-            days[k].split('\n').filter(x => x.trim()).map(x => `<p>${x}</p>`).join('')).join('');
+            paragraphs(days[k])).join('');
         return { title: 'היום יום', subtitle: dateText(jdn), html };
     },
 
@@ -228,41 +234,52 @@ async function buildRambam(jdn, k, label) {
 async function render() {
     const jdn = day, p = part;
     refresh();
+    showLoader();
+    let res;
+    try {
+        await loadSchedules();
+        if (mode === 'daily' && jdn === day && p === part) refresh();
+        res = await BUILD[PARTS[p].k](jdn);
+    } catch (e) { res = null; }
+    if (mode !== 'daily' || jdn !== day || p !== part) return;        // בינתיים נבחר שיעור אחר
+    const prev = PARTS[p - 1], next = PARTS[p + 1];
+    if (showReading(res, PARTS[p], prev && `${prev.name} ◀`, next && `▶ ${next.name}`, `${p + 1} / ${PARTS.length}`)) updateMarks();
+}
+
+function showLoader() {
     $('emptyState').style.display = 'none';
     $('chapterContent').style.display = 'none';
     $('loader').style.display = 'block';
-    let res;
-    try {
-        if (!RAMBAM) [PARASHOT, RAMBAM] = await Promise.all([data('parashot'), data('rambam')]);
-        if (jdn === day && p === part) refresh();
-        res = await BUILD[PARTS[p].k](jdn);
-    } catch (e) { res = null; }
-    if (jdn !== day || p !== part) return;        // בינתיים נבחר שיעור אחר
+}
+async function loadSchedules() {
+    if (!RAMBAM) [PARASHOT, RAMBAM] = await Promise.all([data('parashot'), data('rambam')]);
+}
+
+// הצגת טקסט בכרטיס הקריאה. res = {title, subtitle, html}, או null אם הטעינה נכשלה
+function showReading(res, { k, img, alt }, prev, next, counter) {
     $('loader').style.display = 'none';
-    if (!res) { $('emptyState').style.display = 'block'; return; }
+    if (!res) { $('emptyState').style.display = 'block'; return false; }
 
     $('perekTitle').textContent = res.title;
     $('chapterSubtitle').textContent = res.subtitle;
-    perekBody.className = 'body-' + PARTS[p].k;
+    perekBody.className = 'body-' + k;
     perekBody.innerHTML = res.html;
-    const { img, alt } = PARTS[p], portrait = $('partPortrait');     // תמונה ליד הכותרת, רק בתניא ובהיום יום
+    const portrait = $('partPortrait');     // תמונה ליד הכותרת, רק בתניא ובהיום יום
     portrait.hidden = !img;
     if (img) { portrait.src = `images/${img}?v=1`; portrait.alt = alt; }
-    $('btnRashi').hidden = PARTS[p].k !== 'chumash';
-    const prev = PARTS[p - 1], next = PARTS[p + 1];
+    $('btnRashi').hidden = k !== 'chumash';
     $('btnPrev').style.visibility = prev ? '' : 'hidden';
     $('btnNext').style.visibility = next ? '' : 'hidden';
-    if (prev) $('btnPrev').textContent = `${prev.name} ◀`;
-    if (next) $('btnNext').textContent = `▶ ${next.name}`;
-    $('chapterCounter').textContent = `${p + 1} / ${PARTS.length}`;
-
-    updateMarks();
+    if (prev) $('btnPrev').textContent = prev;
+    if (next) $('btnNext').textContent = next;
+    $('chapterCounter').textContent = counter;
 
     const content = $('chapterContent');
     content.style.display = 'block';
     content.classList.remove('animate-in');
     void content.offsetWidth;
     content.classList.add('animate-in');
+    return true;
 }
 
 const scrollTo_ = id => $(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -273,7 +290,7 @@ function openPart(p) {
     render();
     scrollTo_('chapterCard');
 }
-const navigate = dir => openPart(part + dir);
+const navigate = dir => mode === 'general' ? stepItem(dir) : openPart(part + dir);
 
 // מעבר ליום אחר: נשארים באותו ספר
 function setDay(jdn) {
@@ -283,7 +300,10 @@ function setDay(jdn) {
 }
 function openDay(jdn) { setDay(jdn); scrollTo_('daySection'); }
 const changeDay = dir => setDay(day + dir);
-const openToday = () => openDay(today);
+function openToday() {
+    if (mode !== 'daily') switchMode('daily');
+    openDay(today);
+}
 
 function refresh() {
     const h = HEB.fromJdn(day), done = doneParts(day), n = hitatCount(day);
@@ -293,7 +313,7 @@ function refresh() {
     $('dayProgress').innerHTML = n === HITAT ? '<strong>סיימת את החת״ת של היום!</strong>'
         : n ? `נקראו <strong>${n}</strong> מתוך ${HITAT}` : 'חומש · תהלים · תניא · היום יום';
     $('dayProgressFill').style.width = (n / HITAT * 100) + '%';
-    $('btnToday').hidden = day === today;
+    $('btnToday').hidden = mode === 'daily' && day === today;
 
     $('partTabs').innerHTML = PARTS.map((x, i) => {
         const read = done.includes(x.k);
@@ -301,11 +321,9 @@ function refresh() {
     }).join('');
 
     const read = done.includes(PARTS[part].k);
-    $('btnMarkRead').className = 'btn-mark-read' + (read ? ' done' : '');
-    $('markReadIcon').textContent = read ? '✓' : '☐';
     const k = PARTS[part].k;
     const wholeDay = (k === 'tehillim' ? dayPsalms(day) : k in RAMBAM_TRACKS && RAMBAM ? rambamChapters(k, day) : []).length > 1;
-    $('markReadText').textContent = read ? 'נקרא · לחץ לביטול' : wholeDay ? 'קראתי את כל פרקי היום' : 'קראתי';
+    showMarkButton(read, wholeDay ? 'קראתי את כל פרקי היום' : 'קראתי');
     updateMarks();
     buildCalendar();
 }
@@ -339,7 +357,14 @@ function changeMonth(dir) {
 // =====================
 // סימון "קראתי"
 // =====================
+function showMarkButton(read, text) {
+    $('btnMarkRead').className = 'btn-mark-read' + (read ? ' done' : '');
+    $('markReadIcon').textContent = read ? '✓' : '☐';
+    $('markReadText').textContent = read ? 'נקרא · לחץ לביטול' : text;
+}
+
 function toggleRead() {
+    if (mode === 'general') return toggleItem();
     const k = PARTS[part].k;
     if (k === 'tehillim') setPsalms(doneParts(day).includes(k) ? [] : dayPsalms(day));
     else if (k in RAMBAM_TRACKS) setRambam(k, marks(day).includes(k) ? [] : rambamChapters(k, day), []);
@@ -474,13 +499,13 @@ document.querySelector('.logo').addEventListener('keydown', e => {
 
 // נשלח רק הקישור: לחלק הפתוח, ואם נבחר יום אחר — גם ליום
 function shareToWhatsapp() {
-    const link = `${window.location.origin}${window.location.pathname}?part=${PARTS[part].k}${day === today ? '' : `&date=${dayKey(day)}`}`;
+    const link = mode === 'general' ? generalLink() : `${window.location.origin}${window.location.pathname}?part=${PARTS[part].k}${day === today ? '' : `&date=${dayKey(day)}`}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(link)}`, '_blank');
 }
 
 // האפליקציה נשארה פתוחה מאתמול — עוברים לשיעור של היום
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && HEB.dateToJdn(new Date()) !== today) goHome();
+    if (!document.hidden && mode === 'daily' && HEB.dateToJdn(new Date()) !== today) goHome();
 });
 
 // פתיחה מקישור: ?part=tanya&date=5787-10-19 (שנה־חודש־יום עבריים)

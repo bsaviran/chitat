@@ -26,7 +26,7 @@
         } catch (e) {}
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Hebrew:wght@300;400;700;900&family=Heebo:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -95,6 +95,25 @@
             <div class="quote-source">— בראשית לה, ה</div>
         </div>
 
+        <!-- Tab Switch -->
+        <div class="reading-tabs">
+            <button class="reading-tab active" id="tabDaily" onclick="switchMode('daily')">📅 שיעור יומי</button>
+            <button class="reading-tab" id="tabGeneral" onclick="switchMode('general')">📖 קריאה כללית</button>
+        </div>
+
+        <!-- קריאה כללית: בחירת ספר ופרק -->
+        <div class="general-section" id="generalSection" hidden>
+            <div class="calendar-head">
+                <p class="daily-label">✦ קריאה כללית ✦</p>
+                <button class="btn-clear-reads" onclick="clearBook()">נקה סימונים</button>
+            </div>
+            <button class="btn-resume" id="btnResume" onclick="resumeReading()" hidden></button>
+            <div class="part-tabs book-tabs" id="bookTabs"></div>
+            <div class="general-progress" id="bookProgress"></div>
+            <div class="general-progress-track"><div class="general-progress-fill" id="bookProgressFill"></div></div>
+            <div id="picker"></div>
+        </div>
+
         <!-- השיעור של היום שנבחר -->
         <div class="daily-section" id="daySection">
             <p class="daily-label" id="dayLabel"></p>
@@ -119,7 +138,7 @@
                 <div id="emptyState" class="empty-state" style="display:none;">
                     <div class="empty-icon">📖</div>
                     <div class="empty-text">שגיאה בטעינת השיעור</div>
-                    <button class="nav-btn retry-btn" onclick="render()">נסה שנית</button>
+                    <button class="nav-btn retry-btn" onclick="retry()">נסה שנית</button>
                 </div>
                 <div id="chapterContent" style="display:none;">
                     <img class="part-portrait" id="partPortrait" alt="" hidden>
@@ -146,10 +165,9 @@
             </div>
         </div>
 
-        <div class="ornament-divider"><span>✦ ✦ ✦</span></div>
-
         <!-- לוח חודשי -->
-        <div class="monthly-section">
+        <div class="monthly-section" id="calendarSection">
+            <div class="ornament-divider"><span>✦ ✦ ✦</span></div>
             <div class="calendar-head">
                 <p class="daily-label">✦ לוח חת״ת ✦</p>
                 <button class="btn-clear-reads" onclick="clearMonthReads()">נקה סימוני החודש</button>
@@ -169,6 +187,7 @@
     </footer>
 
     <script src="calendar.js?v=2"></script>
-    <script src="app.js?v=7"></script>
+    <script src="app.js?v=8"></script>
+    <script src="general.js?v=1"></script>
 </body>
 </html>
