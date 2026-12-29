@@ -1043,6 +1043,12 @@ footer {
 #perekBody .rashi small { display: inline; font-size: 0.9em; border: 0; padding: 0; margin: 0; }
 .no-rashi .rashi { display: none; }
 
+/* רמב"ם */
+.part-tab.wide { grid-column: span 2; }
+#perekBody .halacha small { display: inline; font-size: 0.75em; margin: 0; padding: 0; border: 0; }   /* מראי מקומות */
+#perekBody .halacha img { display: block; max-width: 100%; margin: 0.8em auto; padding: 10px; background: #fff; border-radius: 8px; }
+.text-credit { font-family: 'Heebo', sans-serif; font-size: 0.72rem; line-height: 1.6; text-align: center; color: var(--text-dim); margin-top: 2.5em; }
+
 /* סימון פרק תהלים */
 .psalm-read { text-align: center; margin: 1em 0 2.2em; }
 .btn-psalm {
@@ -1073,6 +1079,7 @@ footer {
 
 @media (max-width: 600px) {
     .part-tabs { grid-template-columns: repeat(2, 1fr); }
+    .part-tab.wide { grid-column: span 1; font-size: 0.95rem; }
     .days-header, .monthly-grid { grid-template-columns: repeat(7, 1fr); gap: 4px; }
     .month-day-card { padding: 6px 2px; min-height: 60px; }
     #daySection, #chapterCard { scroll-margin-top: 74px; }

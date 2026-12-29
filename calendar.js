@@ -3,13 +3,14 @@
 // ימים מיוצגים כמספר יום יוליאני (jdn)
 
 function toGematria(num) {
-    const letters = {1:'א',2:'ב',3:'ג',4:'ד',5:'ה',6:'ו',7:'ז',8:'ח',9:'ט',10:'י',20:'כ',30:'ל',40:'מ',50:'נ',60:'ס',70:'ע',80:'פ',90:'צ',100:'ק'};
+    const letters = {1:'א',2:'ב',3:'ג',4:'ד',5:'ה',6:'ו',7:'ז',8:'ח',9:'ט',10:'י',20:'כ',30:'ל',40:'מ',50:'נ',60:'ס',70:'ע',80:'פ',90:'צ'};
     if (num <= 10) return letters[num];
     if (num < 100) {
         const tens = Math.floor(num / 10) * 10, units = num % 10;
         return (letters[tens] + (units ? letters[units] : '')).replace('יה', 'טו').replace('יו', 'טז');
     }
-    return letters[100] + (num > 100 ? toGematria(num - 100) : '');
+    const rest = num % 100;
+    return ['', 'ק', 'ר', 'ש', 'ת'][Math.floor(num / 100)] + (rest ? toGematria(rest) : '');   // עד 499
 }
 
 const HEB = (() => {
@@ -169,6 +170,14 @@ function tanyaForDay(jdn, tanya) {
 }
 
 // =====================
+// רמב"ם — שני מסלולים מחזוריים שמתחילים יחד: ג' פרקים (339 יום) ופרק אחד (1,017 יום)
+// =====================
+function rambamForDay(jdn, rambam, track) {
+    const days = rambam[track], n = days.length;
+    return days[(((jdn - rambam.epoch) % n) + n) % n];
+}
+
+// =====================
 // היום יום — מפתח חודש־יום: תשרי=1 … אדר=6, אדר ב'=6b, ניסן=7 … אלול=12
 // =====================
 function hayomYomKeys(jdn) {
@@ -177,4 +186,4 @@ function hayomYomKeys(jdn) {
     return [`${m === 13 ? '6b' : m >= 7 ? m - 6 : m + 6}-${d}`];
 }
 
-if (typeof module !== 'undefined') module.exports = { HEB, PARASHA, toGematria, yearGematria, tehillimForDay, tanyaForDay, hayomYomKeys };
+if (typeof module !== 'undefined') module.exports = { HEB, PARASHA, toGematria, yearGematria, tehillimForDay, tanyaForDay, rambamForDay, hayomYomKeys };

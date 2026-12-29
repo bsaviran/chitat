@@ -3,6 +3,7 @@
 // calendar.js — לוח עברי וחישוב השיעור לכל יום.  data/ (נבנה ע"י scripts/build.py):
 //   parashot.json   {parashot:[{name, b, a:[[פרק, פסוק] × 7]}], combined:{אינדקס: עליות של פרשות מחוברות}}
 //   chumash-N.json  {name, ch:[[פסוק]], rashi:[[[דיבור]]]}   N = 0–4, נטען רק החומש הנדרש
+//   rambam.json     {books:[{name, sefer}], epoch, d1, d3} — לוחות הלימוד.  rambam-N.json  [[הלכה]]
 //   tehillim.json   [[פסוק]]      tanya.json {parts, units, sched}      hayomyom.json {"חודש-יום": טקסט}
 
 const $ = id => document.getElementById(id);
@@ -13,7 +14,10 @@ const PARTS = [
     { k: 'tehillim', name: 'תהלים' },
     { k: 'tanya', name: 'תניא' },
     { k: 'hayomyom', name: 'היום יום' },
+    { k: 'rambam3', name: 'רמב״ם · ג׳ פרקים' },
+    { k: 'rambam1', name: 'רמב״ם · פרק אחד' },
 ];
+const HITAT = 4;                           // ארבעת הראשונים הם החת״ת; הרמב״ם נספר בנפרד
 const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const ALIYOT = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שביעי'];
 
@@ -21,7 +25,7 @@ const today = HEB.dateToJdn(new Date());
 let day = today;                           // היום הפתוח (jdn)
 let part = 0;                              // החלק הפתוח ב-PARTS
 let view = HEB.fromJdn(today);             // החודש המוצג בלוח {y, m}
-let PARASHOT = null;
+let PARASHOT = null, RAMBAM = null;
 
 // =====================
 // שמירה בדפדפן
@@ -36,6 +40,8 @@ try { reads = JSON.parse(load(readKey)) || {}; } catch (e) {}
 const dayKey = jdn => { const h = HEB.fromJdn(jdn); return `${h.y}-${h.m}-${h.d}`; };
 const marks = jdn => reads[dayKey(jdn)] || [];
 const doneParts = jdn => marks(jdn).filter(k => PARTS.some(x => x.k === k));
+const hitatCount = jdn => PARTS.slice(0, HITAT).filter(x => marks(jdn).includes(x.k)).length;
+const rambamDone = jdn => PARTS.slice(HITAT).some(x => marks(jdn).includes(x.k));
 function saveMarks(jdn, list) {
     if (list.length) reads[dayKey(jdn)] = list;
     else delete reads[dayKey(jdn)];
@@ -74,12 +80,22 @@ function tehillimText([from, to, vFrom, vTo]) {
     return from === to ? toGematria(from) : `${toGematria(from)}–${toGematria(to)}`;
 }
 
+// שיעור רמב"ם: [ספר, מפרק, עד פרק, מהלכה?, עד הלכה?]
+const RAMBAM_TRACKS = { rambam3: 'd3', rambam1: 'd1' };
+function rambamRef([b, from, to, vFrom, vTo]) {
+    const { name } = RAMBAM.books[b];
+    if (b === 2 && from === 2) return 'סיום מניין המצוות';
+    if (vFrom) return `${name} ${toGematria(vFrom)}–${toGematria(vTo)}`;
+    return `${name} ${from === to ? toGematria(from) : `${toGematria(from)}–${toGematria(to)}`}`;
+}
+
 function partSummary(k) {
     if (k === 'chumash') return PARASHA.forDay(day).map(s => `${parashaName(s.p)} · ${aliyotText(s)}`).join('<br>');
     if (k === 'tehillim') {
         const n = readPsalms(day).length, total = dayPsalms(day).length;
         return tehillimText(tehillimForDay(day)) + (n && n < total ? ` · נקראו ${n}/${total}` : '');
     }
+    if (k in RAMBAM_TRACKS) return rambamForDay(day, RAMBAM, RAMBAM_TRACKS[k]).map(r => rambamRef(r).replace(/^הלכות /, '')).join('<br>');
     return k === 'tanya' ? 'שיעור יומי' : dateText(day);
 }
 
@@ -163,7 +179,29 @@ const BUILD = {
             days[k].split('\n').filter(x => x.trim()).map(x => `<p>${x}</p>`).join('')).join('');
         return { title: 'היום יום', subtitle: dateText(jdn), html };
     },
+
+    rambam3: jdn => buildRambam(jdn, 'd3', 'שלושה פרקים ליום'),
+    rambam1: jdn => buildRambam(jdn, 'd1', 'פרק אחד ליום'),
 };
+
+async function buildRambam(jdn, track, label) {
+    const shiur = rambamForDay(jdn, RAMBAM, track);
+    const html = await Promise.all(shiur.map(async ([b, from, to, vFrom = 1, vTo]) => {
+        const book = await data(`rambam-${b}`), { name } = RAMBAM.books[b];
+        let out = '';
+        for (let c = from; c <= to; c++) {
+            out += heading(b === 2 && c === 2 ? 'סיום מניין המצוות' : b < 3 ? name : `${name} · פרק ${toGematria(c)}`) +
+                book[c - 1].slice(vFrom - 1, vTo).map((h, i) => h &&
+                    `<p class="halacha"><span class="verse-num">${toGematria(vFrom + i)}</span>${h}</p>`).join('');
+        }
+        return out;
+    }));
+    const sefarim = [...new Set(shiur.map(([b]) => RAMBAM.books[b].sefer))];
+    return {
+        title: 'רמב״ם', subtitle: `${label} · ${sefarim.join(' · ')}`,
+        html: html.join('') + `<div class="text-credit">נוסח משנה תורה: תורת אמת (CC BY-NC) וויקיטקסט (CC BY-SA), באמצעות ספריא</div>`,
+    };
+}
 
 // =====================
 // תצוגת השיעור
@@ -176,7 +214,7 @@ async function render() {
     $('loader').style.display = 'block';
     let res;
     try {
-        PARASHOT ??= await data('parashot');
+        if (!RAMBAM) [PARASHOT, RAMBAM] = await Promise.all([data('parashot'), data('rambam')]);
         if (jdn === day && p === part) refresh();
         res = await BUILD[PARTS[p].k](jdn);
     } catch (e) { res = null; }
@@ -226,18 +264,18 @@ const changeDay = dir => setDay(day + dir);
 const openToday = () => openDay(today);
 
 function refresh() {
-    const h = HEB.fromJdn(day), done = doneParts(day), n = done.length;
+    const h = HEB.fromJdn(day), done = doneParts(day), n = hitatCount(day);
     $('dayLabel').textContent = day === today ? '✦ השיעור של היום ✦' : '✦ השיעור ליום ✦';
     const d = HEB.jdnToDate(day);
     $('dayTitle').innerHTML = `${weekday(day)}<br>${dateText(day)} ${yearGematria(h.y)}<small>${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}</small>`;
-    $('dayProgress').innerHTML = n === PARTS.length ? '<strong>סיימת את החת״ת של היום!</strong>'
-        : n ? `נקראו <strong>${n}</strong> מתוך ${PARTS.length}` : 'חומש · תהלים · תניא · היום יום';
-    $('dayProgressFill').style.width = (n / PARTS.length * 100) + '%';
+    $('dayProgress').innerHTML = n === HITAT ? '<strong>סיימת את החת״ת של היום!</strong>'
+        : n ? `נקראו <strong>${n}</strong> מתוך ${HITAT}` : 'חומש · תהלים · תניא · היום יום';
+    $('dayProgressFill').style.width = (n / HITAT * 100) + '%';
     $('btnToday').hidden = day === today;
 
     $('partTabs').innerHTML = PARTS.map((x, i) => {
         const read = done.includes(x.k);
-        return `<button class="part-tab${i === part ? ' active' : ''}${read ? ' complete' : ''}" onclick="openPart(${i})">${read ? '✓ ' : ''}${x.name}<small>${PARASHOT ? partSummary(x.k) : '&nbsp;'}</small></button>`;
+        return `<button class="part-tab${i >= HITAT ? ' wide' : ''}${i === part ? ' active' : ''}${read ? ' complete' : ''}" onclick="openPart(${i})">${read ? '✓ ' : ''}${x.name}<small>${RAMBAM ? partSummary(x.k) : '&nbsp;'}</small></button>`;
     }).join('');
 
     const read = done.includes(PARTS[part].k);
@@ -257,11 +295,12 @@ function buildCalendar() {
     $('monthTitle').textContent = `${HEB.monthName(y, m)} ${yearGematria(y)}`;
     let html = '<div></div>'.repeat(HEB.dow(first));
     for (let i = 0; i < HEB.monthDays(y, m); i++) {
-        const jdn = first + i, n = doneParts(jdn).length, d = HEB.jdnToDate(jdn);
-        html += `<button class="month-day-card${jdn === today ? ' today-month' : ''}${jdn === day ? ' selected' : ''}${n === PARTS.length ? ' complete' : ''}" onclick="openDay(${jdn})">
+        const jdn = first + i, n = hitatCount(jdn), d = HEB.jdnToDate(jdn);
+        html += `<button class="month-day-card${jdn === today ? ' today-month' : ''}${jdn === day ? ' selected' : ''}${n === HITAT ? ' complete' : ''}" onclick="openDay(${jdn})">
             <div class="month-day-num">${toGematria(i + 1)}</div>
             <div class="month-day-range">${d.getDate()}.${d.getMonth() + 1}</div>
-            <div class="month-done-progress${n ? ' has-progress' : ''}">${n === PARTS.length ? '✓' : `${n}/${PARTS.length}`}</div>
+            <div class="month-done-progress${n ? ' has-progress' : ''}">${n === HITAT ? '✓' : `${n}/${HITAT}`}</div>
+            <div class="month-done-progress${rambamDone(jdn) ? ' has-progress' : ''}">רמב״ם</div>
         </button>`;
     }
     $('monthlyGrid').innerHTML = html;
@@ -393,8 +432,9 @@ document.addEventListener('visibilitychange', () => {
     const valid = y > 5000 && y < 7000 && HEB.monthOrder(y).includes(m) && d >= 1 && d <= HEB.monthDays(y, m);
     const start = valid ? HEB.toJdn(y, m, d) : today;
     const p = PARTS.findIndex(x => x.k === params.get('part'));
-    // בכניסה לאפליקציה: הספר מהקישור, ואם אין — הראשון שעוד לא נלמד
-    part = p >= 0 ? p : Math.max(0, PARTS.findIndex(x => !doneParts(start).includes(x.k)));
+    // בכניסה לאפליקציה: הספר מהקישור, ואם אין — הראשון בחת״ת שעוד לא נקרא, ואחריו הרמב״ם
+    const next = PARTS.findIndex((x, i) => i < HITAT && !doneParts(start).includes(x.k));
+    part = p >= 0 ? p : next >= 0 ? next : rambamDone(start) ? 0 : HITAT;
     setDay(start);
     if (p >= 0) scrollTo_('chapterCard');
 })();
