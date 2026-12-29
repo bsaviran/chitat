@@ -1272,3 +1272,6 @@ footer {
     .month-day-card { padding: 6px 2px; min-height: 60px; }
     #daySection, #chapterCard { scroll-margin-top: 74px; }
 }
+
+/* מראי מקומות בפרקי אבות */
+#perekBody .cite { font-size: 0.7em; color: var(--text-dim); }
