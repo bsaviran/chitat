@@ -1275,3 +1275,68 @@ footer {
 
 /* מראי מקומות בפרקי אבות */
 #perekBody .cite { font-size: 0.7em; color: var(--text-dim); }
+
+/* ===== מעלת לימוד החת״ת ===== */
+.maala {
+    max-width: 700px;
+    margin: 0 auto 2.5rem;
+    background: var(--panel-bg);
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 18px;
+    box-shadow: 0 8px 30px var(--card-shadow);
+    overflow: hidden;
+}
+.maala summary {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.8rem 1.1rem;
+    cursor: pointer;
+    list-style: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.maala summary::-webkit-details-marker { display: none; }
+.maala summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; border-radius: 18px; }
+.maala-thumb {
+    width: 54px;
+    height: 54px;
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 20%;
+    border: 2px solid var(--gold);
+}
+.maala[open] .maala-thumb { display: none; }
+.maala-heading { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; }
+.maala-title { font-family: 'Noto Serif Hebrew', serif; font-size: 1.15rem; font-weight: 700; color: var(--gold); }
+.maala-by { font-size: 0.82rem; color: var(--text-dim); }
+.maala-arrow {
+    width: 10px;
+    height: 10px;
+    flex: none;
+    margin: -5px 0 0 6px;
+    border: solid var(--gold);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    transition: transform 0.2s;
+}
+.maala[open] .maala-arrow { transform: rotate(225deg); margin-top: 5px; }
+.maala-body {
+    padding: 1.4rem 1.5rem 1.6rem;
+    border-top: 1px solid rgba(201,168,76,0.2);
+    font-family: 'Noto Serif Hebrew', serif;
+    font-size: 1.08rem;
+    line-height: 1.95;
+    color: var(--text);
+}
+.maala-body::after { content: ''; display: block; clear: both; }
+.maala-body p + p { margin-top: 1rem; }
+.maala-body b, .maala-body .maala-lead { font-weight: 700; color: var(--gold); }
+.maala-portrait { float: right; width: 210px; margin: 0.4rem 0 1rem 1.5rem; text-align: center; }
+.maala-portrait img { display: block; width: 100%; border-radius: 14px; border: 2px solid var(--gold); }
+.maala-portrait figcaption { margin-top: 0.6rem; font-size: 0.95rem; font-weight: 700; line-height: 1.5; color: var(--gold); }
+.maala-portrait figcaption span { display: block; font-size: 0.8rem; font-weight: 400; color: var(--text-dim); }
+@media (max-width: 600px) {
+    .maala-body { padding: 1.2rem 1.1rem 1.4rem; font-size: 1.02rem; }
+    .maala-portrait { float: none; width: 200px; margin: 0 auto 1.2rem; }
+}
