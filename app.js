@@ -194,11 +194,9 @@ function openPart(p) {
 }
 const navigate = dir => openPart(part + dir);
 
-// פתיחת יום: מתחילים מהחלק הראשון שעוד לא נלמד
+// מעבר ליום אחר: נשארים באותו ספר
 function setDay(jdn) {
     day = jdn;
-    const done = doneParts(jdn);
-    part = Math.max(0, PARTS.findIndex(x => !done.includes(x.k)));
     view = HEB.fromJdn(jdn);
     render();
 }
@@ -353,7 +351,10 @@ document.addEventListener('visibilitychange', () => {
     const params = new URLSearchParams(window.location.search);
     const [y, m, d] = (params.get('date') || '').split('-').map(Number);
     const valid = y > 5000 && y < 7000 && HEB.monthOrder(y).includes(m) && d >= 1 && d <= HEB.monthDays(y, m);
-    setDay(valid ? HEB.toJdn(y, m, d) : today);
+    const start = valid ? HEB.toJdn(y, m, d) : today;
     const p = PARTS.findIndex(x => x.k === params.get('part'));
-    if (p >= 0) openPart(p);
+    // בכניסה לאפליקציה: הספר מהקישור, ואם אין — הראשון שעוד לא נלמד
+    part = p >= 0 ? p : Math.max(0, PARTS.findIndex(x => !doneParts(start).includes(x.k)));
+    setDay(start);
+    if (p >= 0) scrollTo_('chapterCard');
 })();
