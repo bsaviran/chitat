@@ -133,8 +133,8 @@ function switchMode(next) {
     $('chapterCard').hidden = general && !item;
     if (!general) return render();
     $('btnToday').hidden = false;
-    if (item) openItem(book, item.key, true);
-    else selectBook(book);
+    if (item) openItem(item.book, item.key, true, item.auto);
+    else enterBook(book);
 }
 
 // =====================
@@ -144,10 +144,17 @@ async function selectBook(b) {
     book = b;
     drawGeneral();
     try { await loadTree(b); } catch (e) {
-        if (book === b) $('picker').innerHTML = '<p class="general-progress">שגיאה בטעינת הספר. <button class="picker-chip" onclick="selectBook(book)">נסה שנית</button></p>';
+        if (book === b) $('picker').innerHTML = '<p class="general-progress">שגיאה בטעינת הספר. <button class="picker-chip" onclick="enterBook(book)">נסה שנית</button></p>';
         return;
     }
     if (book === b) drawGeneral();
+}
+
+// לחיצה על ספר פותחת מיד את הפרק הראשון שלו. בלי גלילה, כדי שבחירת הפרק תישאר מול העיניים
+async function enterBook(b) {
+    if (item && item.book === b && book === b) return;
+    await selectBook(b);
+    if (mode === 'general' && book === b && lists[b]) openItem(b, lists[b][0].key, true, true);
 }
 
 function selectGroup(level, i) {
@@ -160,7 +167,7 @@ const groupItems = g => g.items || g.groups.flatMap(groupItems);
 function drawGeneral() {
     $('bookTabs').innerHTML = BOOKS.map((x, i) => {
         const n = readItems(i).length;
-        return `<button class="part-tab${i === book ? ' active' : ''}${x.total && n === x.total ? ' complete' : ''}" onclick="selectBook(${i})">${x.name}<small>${n ? `${n}/${x.total || ''}` : x.total ? `${x.total} ${x.unit}` : '&nbsp;'}</small></button>`;
+        return `<button class="part-tab${i === book ? ' active' : ''}${x.total && n === x.total ? ' complete' : ''}" onclick="enterBook(${i})">${x.name}<small>${n ? `${n}/${x.total || ''}` : x.total ? `${x.total} ${x.unit}` : '&nbsp;'}</small></button>`;
     }).join('');
     const { total, unit } = BOOKS[book], n = readItems(book).length;
     $('bookProgress').innerHTML = !total ? '&nbsp;' : n === total ? '<strong>סיימת את כל הספר!</strong>' : `נקראו <strong>${n}</strong> מתוך ${total} ${unit}`;
@@ -192,11 +199,12 @@ function drawPicker() {
 // =====================
 // קריאה
 // =====================
-async function openItem(b, key, noScroll) {
+// auto = נפתח לבד בכניסה לספר, ולכן לא דורס את "המשך קריאה"
+async function openItem(b, key, noScroll, auto) {
     book = b;
     $('chapterCard').hidden = false;
     showLoader();
-    const token = item = { book: b, key };
+    const token = item = { book: b, key, auto };
     let res = null, found;
     try {
         await loadTree(b);
@@ -204,7 +212,7 @@ async function openItem(b, key, noScroll) {
         if (found && item === token) {
             Object.assign(token, found);
             paths[b] = found.path;
-            save(lastItemKey, `${BOOKS[b].k}:${key}`);
+            if (!auto) saveLast();
             drawGeneral();
             if (!noScroll) scrollTo_('chapterCard');
         }
@@ -218,6 +226,11 @@ async function openItem(b, key, noScroll) {
     }
 }
 
+function saveLast() {
+    item.auto = false;
+    save(lastItemKey, `${BOOKS[item.book].k}:${item.key}`);
+}
+
 function stepItem(dir) {
     const next = lists[item.book][lists[item.book].findIndex(x => x.key === item.key) + dir];
     if (next) openItem(item.book, next.key);
@@ -227,6 +240,7 @@ function toggleItem() {
     const { book: b, key } = item, read = readItems(b);
     generalReads[BOOKS[b].k] = read.includes(key) ? read.filter(x => x !== key) : [...read, key];
     save(generalReadKey, JSON.stringify(generalReads));
+    saveLast();
     showMarkButton(readItems(b).includes(key), 'קראתי');
     drawGeneral();
 }
@@ -251,14 +265,15 @@ function parseItem(text) {
     return b >= 0 && /^[\w.-]+$/.test(key || '') ? { b, key } : null;
 }
 
-// "המשך קריאה" — מוצג כשעוד לא נפתח פרק מאז הכניסה
+// "המשך קריאה" — מוצג כל עוד לא נבחר פרק מאז הכניסה
 async function drawResume() {
     const last = parseItem(load(lastItemKey)), btn = $('btnResume');
     btn.hidden = true;
-    if (item || !last) return;
+    const chosen = () => item && !item.auto;
+    if (chosen() || !last) return;
     try { await loadTree(last.b); } catch (e) { return; }
     const found = lists[last.b].find(x => x.key === last.key);
-    if (item || !found) return;
+    if (chosen() || !found) return;
     btn.textContent = `📖 המשך קריאה: ${BOOKS[last.b].k === 'hayomyom' ? 'היום יום · ' : ''}${found.name}`;
     btn.hidden = false;
 }
