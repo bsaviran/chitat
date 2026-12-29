@@ -29,12 +29,26 @@ let PARASHOT = null;
 function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
 function save(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
 
-// סימוני "למדתי": {"שנה-חודש-יום": ["chumash", ...]}
+// סימוני "קראתי": {"שנה-חודש-יום": ["chumash", ...]}. תהלים שנקראו חלקית: "t97" לכל פרק שנקרא
 const readKey = 'hitat_read';
 let reads = {};
 try { reads = JSON.parse(load(readKey)) || {}; } catch (e) {}
 const dayKey = jdn => { const h = HEB.fromJdn(jdn); return `${h.y}-${h.m}-${h.d}`; };
-const doneParts = jdn => reads[dayKey(jdn)] || [];
+const marks = jdn => reads[dayKey(jdn)] || [];
+const doneParts = jdn => marks(jdn).filter(k => PARTS.some(x => x.k === k));
+function saveMarks(jdn, list) {
+    if (list.length) reads[dayKey(jdn)] = list;
+    else delete reads[dayKey(jdn)];
+    save(readKey, JSON.stringify(reads));
+}
+
+// פרקי התהלים של היום, ואילו מהם נקראו
+function dayPsalms(jdn) {
+    const [from, to] = tehillimForDay(jdn), all = [];
+    for (let n = from; n <= to; n++) all.push(n);
+    return all;
+}
+const readPsalms = jdn => dayPsalms(jdn).filter(n => marks(jdn).includes('tehillim') || marks(jdn).includes('t' + n));
 
 // =====================
 // טעינת נתונים — כל קובץ נטען פעם אחת, רק כשצריך אותו
@@ -62,7 +76,10 @@ function tehillimText([from, to, vFrom, vTo]) {
 
 function partSummary(k) {
     if (k === 'chumash') return PARASHA.forDay(day).map(s => `${parashaName(s.p)} · ${aliyotText(s)}`).join('<br>');
-    if (k === 'tehillim') return tehillimText(tehillimForDay(day));
+    if (k === 'tehillim') {
+        const n = readPsalms(day).length, total = dayPsalms(day).length;
+        return tehillimText(tehillimForDay(day)) + (n && n < total ? ` · נקראו ${n}/${total}` : '');
+    }
     return k === 'tanya' ? 'שיעור יומי' : dateText(day);
 }
 
@@ -115,6 +132,8 @@ const BUILD = {
         for (let n = from; n <= to; n++) {
             html += heading(`פרק ${toGematria(n)}`) +
                 psalms[n - 1].slice(vFrom - 1, vTo).map((v, i) => verseHtml(v, vFrom + i)).join('');
+            // סימון לכל פרק; ביום של פרק אחד מספיק הכפתור שבסוף
+            if (from !== to) html += `<div class="psalm-read"><button class="btn-psalm" data-psalm="${n}" onclick="togglePsalm(${n})"></button></div>`;
         }
         return { title: 'תהלים', subtitle: `${dateText(jdn)} · ${from === to ? 'פרק' : 'פרקים'} ${tehillimText(range)}`, html };
     },
@@ -177,6 +196,8 @@ async function render() {
     if (next) $('btnNext').textContent = `▶ ${next.name}`;
     $('chapterCounter').textContent = `${p + 1} / ${PARTS.length}`;
 
+    updatePsalmButtons();
+
     const content = $('chapterContent');
     content.style.display = 'block';
     content.classList.remove('animate-in');
@@ -210,7 +231,7 @@ function refresh() {
     const d = HEB.jdnToDate(day);
     $('dayTitle').innerHTML = `${weekday(day)}<br>${dateText(day)} ${yearGematria(h.y)}<small>${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}</small>`;
     $('dayProgress').innerHTML = n === PARTS.length ? '<strong>סיימת את החת״ת של היום!</strong>'
-        : n ? `נלמדו <strong>${n}</strong> מתוך ${PARTS.length}` : 'חומש · תהלים · תניא · היום יום';
+        : n ? `נקראו <strong>${n}</strong> מתוך ${PARTS.length}` : 'חומש · תהלים · תניא · היום יום';
     $('dayProgressFill').style.width = (n / PARTS.length * 100) + '%';
     $('btnToday').hidden = day === today;
 
@@ -222,7 +243,9 @@ function refresh() {
     const read = done.includes(PARTS[part].k);
     $('btnMarkRead').className = 'btn-mark-read' + (read ? ' done' : '');
     $('markReadIcon').textContent = read ? '✓' : '☐';
-    $('markReadText').textContent = read ? 'נלמד · לחץ לביטול' : 'למדתי';
+    const wholeDay = PARTS[part].k === 'tehillim' && dayPsalms(day).length > 1;
+    $('markReadText').textContent = read ? 'נקרא · לחץ לביטול' : wholeDay ? 'קראתי את כל פרקי היום' : 'קראתי';
+    updatePsalmButtons();
     buildCalendar();
 }
 
@@ -252,15 +275,32 @@ function changeMonth(dir) {
 }
 
 // =====================
-// סימון "למדתי"
+// סימון "קראתי"
 // =====================
 function toggleRead() {
-    const key = dayKey(day), k = PARTS[part].k, done = doneParts(day);
-    const next = done.includes(k) ? done.filter(x => x !== k) : [...done, k];
-    if (next.length) reads[key] = next;
-    else delete reads[key];
-    save(readKey, JSON.stringify(reads));
+    const k = PARTS[part].k;
+    if (k === 'tehillim') setPsalms(doneParts(day).includes(k) ? [] : dayPsalms(day));
+    else saveMarks(day, marks(day).includes(k) ? marks(day).filter(x => x !== k) : [...marks(day), k]);
     refresh();
+}
+
+// כשכל פרקי היום נקראו, התהלים של היום מסומנים כהושלמו
+function setPsalms(list) {
+    const rest = marks(day).filter(x => x !== 'tehillim' && !/^t\d+$/.test(x));
+    saveMarks(day, [...rest, ...(list.length === dayPsalms(day).length ? ['tehillim'] : list.map(n => 't' + n))]);
+}
+function togglePsalm(n) {
+    const read = readPsalms(day);
+    setPsalms(read.includes(n) ? read.filter(x => x !== n) : [...read, n]);
+    refresh();
+}
+function updatePsalmButtons() {
+    const read = readPsalms(day);
+    perekBody.querySelectorAll('.btn-psalm').forEach(b => {
+        const n = +b.dataset.psalm, done = read.includes(n);
+        b.classList.toggle('done', done);
+        b.textContent = done ? `✓ פרק ${toGematria(n)} נקרא` : `☐ קראתי פרק ${toGematria(n)}`;
+    });
 }
 
 function clearMonthReads() {
