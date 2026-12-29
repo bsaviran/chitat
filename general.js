@@ -188,11 +188,14 @@ function drawPicker() {
         }
         group = groups[i];
         if (group.items) break;
+        // תת־קטגוריות (הלכות בתוך ספר ברמב"ם) — במסגרת נפרדת, עם שם הקטגוריה הראשית
+        html += `<div class="picker-sub"><div class="picker-title">✦ ${group.name} ✦</div>`;
         groups = group.groups;
         level++;
     }
+    if (level && group.items[0].label !== group.name) html += `<div class="picker-subtitle">${group.name}</div>`;
     html += `<div class="general-grid${BOOKS[book].wide || group.items.every(x => x.wide) ? ' names' : ''}">` + group.items.map(x =>
-        `<button class="general-chapter-btn${x.wide && !group.items.every(y => y.wide) ? ' wide' : ''}${read.has(x.key) ? ' done' : ''}${item && item.key === x.key && item.book === book ? ' reading' : ''}" title="${x.name}" onclick="openItem(book, '${x.key}')">${x.label}</button>`).join('') + '</div>';
+        `<button class="general-chapter-btn${x.wide && !group.items.every(y => y.wide) ? ' wide' : ''}${read.has(x.key) ? ' done' : ''}${item && item.key === x.key && item.book === book ? ' reading' : ''}" title="${x.name}" onclick="openItem(book, '${x.key}')">${x.label}</button>`).join('') + '</div>' + '</div>'.repeat(level);
     $('picker').innerHTML = html;
 }
 

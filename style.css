@@ -1144,6 +1144,29 @@ footer {
 .picker-chip:hover { border-color: var(--gold); }
 .picker-chip.active { background: var(--gold-dim); border-color: var(--gold); color: var(--gold-light); font-weight: 700; }
 .picker-chip.complete { color: var(--success); }
+/* תת־קטגוריה: מסגרת נפרדת וכפתורים מרובעים, כדי להבדיל מהקטגוריה הראשית */
+.picker-sub {
+    background: var(--gold-dim);
+    background: color-mix(in srgb, var(--gold) 6%, transparent);
+    border: 1px solid rgba(201,168,76,0.25);
+    border-radius: 18px;
+    padding: 1.2rem 1rem 1.3rem;
+    margin-top: 0.4rem;
+}
+.picker-title { font-family: 'Noto Serif Hebrew', serif; font-size: 1.15rem; font-weight: 700; color: var(--gold-light); text-align: center; margin-bottom: 1rem; }
+.picker-subtitle {
+    font-family: 'Noto Serif Hebrew', serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+    text-align: center;
+    border-top: 1px solid rgba(201,168,76,0.2);
+    padding-top: 1rem;
+    margin-bottom: 0.8rem;
+}
+.picker-sub .picker-level { margin-bottom: 1.1rem; }
+.picker-sub .picker-chip { background: var(--navy-mid); border-radius: 10px; font-size: 0.85rem; padding: 6px 13px; }
+.picker-sub .picker-chip.active { background: var(--gold); color: var(--deep); }
 .btn-resume {
     display: block;
     margin: 0 auto 1.4rem;
