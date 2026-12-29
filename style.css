@@ -1127,7 +1127,7 @@ footer {
 .general-section[hidden], .btn-resume[hidden] { display: none; }
 .general-chapter-btn { min-height: 42px; font-size: 0.95rem; }
 .general-grid.names { grid-template-columns: repeat(4, 1fr); }
-.part-tabs.book-tabs { grid-template-columns: repeat(5, 1fr); margin-bottom: 1.4rem; }
+.part-tabs.book-tabs { grid-template-columns: repeat(6, 1fr); margin-bottom: 1.4rem; }
 .picker-level { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 1.4rem; }
 .picker-chip {
     background: transparent;

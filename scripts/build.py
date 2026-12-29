@@ -1,5 +1,5 @@
 """בניית תיקיית data מתוך האפליקציות הקיימות ורש"י שהורד ע"י dl.py.
-שימוש: python3 build.py rashi.json <תיקיית האפליקציות: tanach, tanya, היום יום>"""
+שימוש: python3 build.py rashi.json <תיקיית האפליקציות: tanach, tanya, mishna, היום יום>"""
 import json, os, re, sys
 rashi = json.load(open(sys.argv[1])); apps = sys.argv[2]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
@@ -42,6 +42,9 @@ psalms = next(b for b in tanach["books"] if b["k"] == "psalms")["ch"]
 assert len(psalms) == 150
 dump("tehillim.json", psalms)
 dump("tanya.json", load("tanya", "tanya.json"))
+avot = next(t for t in load("mishna", "mishna.json")["tractates"] if t["k"] == "pirkei-avot")["ch"]
+assert len(avot) == 6 and all(m.strip() for c in avot for m in c)
+dump("avot.json", avot)
 
 # היום יום: הטקסטים יושבים בתוך index.html
 s = open(os.path.join(apps, "היום יום", "index.html")).read()

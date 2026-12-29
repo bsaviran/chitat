@@ -4,7 +4,7 @@
 //   parashot.json   {parashot:[{name, b, a:[[פרק, פסוק] × 7]}], combined:{אינדקס: עליות של פרשות מחוברות}}
 //   chumash-N.json  {name, ch:[[פסוק]], rashi:[[[דיבור]]]}   N = 0–4, נטען רק החומש הנדרש
 //   rambam.json     {books:[{name, sefer}], epoch, d1, d3} — לוחות הלימוד.  rambam-N.json  [[הלכה]]
-//   tehillim.json   [[פסוק]]      tanya.json {parts, units, sched}      hayomyom.json {"חודש-יום": טקסט}
+//   tehillim.json   [[פסוק]]      tanya.json {parts, units, sched}      avot.json [[משנה]]      hayomyom.json {"חודש-יום": טקסט}
 
 const $ = id => document.getElementById(id);
 const perekBody = $('perekBody');

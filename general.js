@@ -49,6 +49,19 @@ const BOOKS = [
         },
     },
     {
+        k: 'hayomyom', name: 'היום יום', total: 384, unit: 'ימים',
+        async tree() {
+            const days = await data('hayomyom');
+            return [['1', 'תשרי'], ['2', 'חשון'], ['3', 'כסלו'], ['4', 'טבת'], ['5', 'שבט'], ['6', 'אדר (א׳)'], ['6b', 'אדר ב׳'],
+                ['7', 'ניסן'], ['8', 'אייר'], ['9', 'סיון'], ['10', 'תמוז'], ['11', 'מנחם אב'], ['12', 'אלול']].map(([m, name]) => ({
+                name, items: range(30, d => ({ key: `${m}-${d}`, label: toGematria(d), name: `${gershayim(toGematria(d))} ${name}` })).filter(x => days[x.key]),
+            }));
+        },
+        async read({ key, name }) {
+            return { title: 'היום יום', subtitle: name, html: paragraphs((await data('hayomyom'))[key]) };
+        },
+    },
+    {
         k: 'rambam', name: 'רמב״ם', unit: 'פרקים',
         get total() { return RAMBAM ? rambamChapterCounts().reduce((a, b) => a + b) : 0; },
         async tree() {
@@ -76,16 +89,14 @@ const BOOKS = [
         },
     },
     {
-        k: 'hayomyom', name: 'היום יום', total: 384, unit: 'ימים',
-        async tree() {
-            const days = await data('hayomyom');
-            return [['1', 'תשרי'], ['2', 'חשון'], ['3', 'כסלו'], ['4', 'טבת'], ['5', 'שבט'], ['6', 'אדר (א׳)'], ['6b', 'אדר ב׳'],
-                ['7', 'ניסן'], ['8', 'אייר'], ['9', 'סיון'], ['10', 'תמוז'], ['11', 'מנחם אב'], ['12', 'אלול']].map(([m, name]) => ({
-                name, items: range(30, d => ({ key: `${m}-${d}`, label: toGematria(d), name: `${gershayim(toGematria(d))} ${name}` })).filter(x => days[x.key]),
-            }));
-        },
-        async read({ key, name }) {
-            return { title: 'היום יום', subtitle: name, html: paragraphs((await data('hayomyom'))[key]) };
+        k: 'avot', name: 'פרקי אבות', total: 6, unit: 'פרקים', wide: true,
+        async tree() { return [{ items: range(6, n => ({ key: String(n), label: `פרק ${toGematria(n)}`, name: `פרקי אבות פרק ${toGematria(n)}` })) }]; },
+        async read({ key, label }) {
+            const chapter = (await data('avot'))[key - 1];
+            return {
+                title: label, subtitle: `פרקי אבות${key === '6' ? ' · קניין תורה' : ''}`,
+                html: chapter.map((m, i) => `<p><span class="verse-num">${toGematria(i + 1)}</span>${m}</p>`).join(''),
+            };
         },
     },
 ];
