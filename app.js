@@ -33,7 +33,8 @@ let PARASHOT = null, RAMBAM = null;
 function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
 function save(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
 
-// סימוני "קראתי": {"שנה-חודש-יום": ["chumash", ...]}. תהלים שנקראו חלקית: "t97" לכל פרק שנקרא
+// סימוני "קראתי": {"שנה-חודש-יום": ["chumash", ...]}. תהלים שנקראו חלקית: "t97" לכל פרק שנקרא.
+// רמב"ם שנקרא חלקית: "rambam3:85.7" = ספר 85 פרק ז, "rambam3:85.7.2" = הלכה ב בתוכו
 const readKey = 'hitat_read';
 let reads = {};
 try { reads = JSON.parse(load(readKey)) || {}; } catch (e) {}
@@ -89,13 +90,29 @@ function rambamRef([b, from, to, vFrom, vTo]) {
     return `${name} ${from === to ? toGematria(from) : `${toGematria(from)}–${toGematria(to)}`}`;
 }
 
+// פרקי הרמב"ם של היום כמפתחות "ספר.פרק", ומה מהם נקרא
+function rambamChapters(k, jdn) {
+    return rambamForDay(jdn, RAMBAM, RAMBAM_TRACKS[k]).flatMap(([b, from, to]) =>
+        Array.from({ length: to - from + 1 }, (_, i) => `${b}.${from + i}`));
+}
+const chapterRead = (k, c) => marks(day).includes(k) || marks(day).includes(`${k}:${c}`);
+const halachaRead = (k, c, v) => chapterRead(k, c) || marks(day).includes(`${k}:${c}.${v}`);
+function chapterLabel(c) {
+    const [b, n] = c.split('.').map(Number);
+    return b === 2 && n === 2 ? 'סיום מניין המצוות' : b < 3 ? RAMBAM.books[b].name : `פרק ${toGematria(n)}`;
+}
+
 function partSummary(k) {
     if (k === 'chumash') return PARASHA.forDay(day).map(s => `${parashaName(s.p)} · ${aliyotText(s)}`).join('<br>');
     if (k === 'tehillim') {
         const n = readPsalms(day).length, total = dayPsalms(day).length;
         return tehillimText(tehillimForDay(day)) + (n && n < total ? ` · נקראו ${n}/${total}` : '');
     }
-    if (k in RAMBAM_TRACKS) return rambamForDay(day, RAMBAM, RAMBAM_TRACKS[k]).map(r => rambamRef(r).replace(/^הלכות /, '')).join('<br>');
+    if (k in RAMBAM_TRACKS) {
+        const all = rambamChapters(k, day), n = all.filter(c => chapterRead(k, c)).length;
+        return rambamForDay(day, RAMBAM, RAMBAM_TRACKS[k]).map(r => rambamRef(r).replace(/^הלכות /, '')).join('<br>') +
+            (n && n < all.length ? `<br>נקראו ${n}/${all.length}` : '');
+    }
     return k === 'tanya' ? 'שיעור יומי' : dateText(day);
 }
 
@@ -180,26 +197,28 @@ const BUILD = {
         return { title: 'היום יום', subtitle: dateText(jdn), html };
     },
 
-    rambam3: jdn => buildRambam(jdn, 'd3', 'שלושה פרקים ליום'),
-    rambam1: jdn => buildRambam(jdn, 'd1', 'פרק אחד ליום'),
+    rambam3: jdn => buildRambam(jdn, 'rambam3', 'שלושה פרקים ליום'),
+    rambam1: jdn => buildRambam(jdn, 'rambam1', 'פרק אחד ליום'),
 };
 
-async function buildRambam(jdn, track, label) {
-    const shiur = rambamForDay(jdn, RAMBAM, track);
+async function buildRambam(jdn, k, label) {
+    const shiur = rambamForDay(jdn, RAMBAM, RAMBAM_TRACKS[k]), many = rambamChapters(k, jdn).length > 1;
     const html = await Promise.all(shiur.map(async ([b, from, to, vFrom = 1, vTo]) => {
         const book = await data(`rambam-${b}`), { name } = RAMBAM.books[b];
         let out = '';
         for (let c = from; c <= to; c++) {
-            out += heading(b === 2 && c === 2 ? 'סיום מניין המצוות' : b < 3 ? name : `${name} · פרק ${toGematria(c)}`) +
+            const key = `${b}.${c}`;
+            out += heading(b < 3 ? chapterLabel(key) : `${name} · ${chapterLabel(key)}`) +
                 book[c - 1].slice(vFrom - 1, vTo).map((h, i) => h &&
-                    `<p class="halacha"><span class="verse-num">${toGematria(vFrom + i)}</span>${h}</p>`).join('');
+                    `<p class="halacha"><button class="btn-halacha" data-chapter="${key}" data-halacha="${vFrom + i}" onclick="toggleHalacha('${key}', ${vFrom + i})">${toGematria(vFrom + i)}</button>${h}</p>`).join('');
+            if (many) out += `<div class="psalm-read"><button class="btn-psalm" data-chapter="${key}" onclick="toggleChapter('${key}')"></button></div>`;
         }
         return out;
     }));
     const sefarim = [...new Set(shiur.map(([b]) => RAMBAM.books[b].sefer))];
     return {
         title: 'רמב״ם', subtitle: `${label} · ${sefarim.join(' · ')}`,
-        html: html.join('') + `<div class="text-credit">נוסח משנה תורה: תורת אמת (CC BY-NC) וויקיטקסט (CC BY-SA), באמצעות ספריא</div>`,
+        html: '<p class="mark-hint">לחיצה על אות ההלכה מסמנת שקראת אותה</p>' + html.join(''),
     };
 }
 
@@ -234,7 +253,7 @@ async function render() {
     if (next) $('btnNext').textContent = `▶ ${next.name}`;
     $('chapterCounter').textContent = `${p + 1} / ${PARTS.length}`;
 
-    updatePsalmButtons();
+    updateMarks();
 
     const content = $('chapterContent');
     content.style.display = 'block';
@@ -281,9 +300,10 @@ function refresh() {
     const read = done.includes(PARTS[part].k);
     $('btnMarkRead').className = 'btn-mark-read' + (read ? ' done' : '');
     $('markReadIcon').textContent = read ? '✓' : '☐';
-    const wholeDay = PARTS[part].k === 'tehillim' && dayPsalms(day).length > 1;
+    const k = PARTS[part].k;
+    const wholeDay = (k === 'tehillim' ? dayPsalms(day) : k in RAMBAM_TRACKS && RAMBAM ? rambamChapters(k, day) : []).length > 1;
     $('markReadText').textContent = read ? 'נקרא · לחץ לביטול' : wholeDay ? 'קראתי את כל פרקי היום' : 'קראתי';
-    updatePsalmButtons();
+    updateMarks();
     buildCalendar();
 }
 
@@ -319,6 +339,7 @@ function changeMonth(dir) {
 function toggleRead() {
     const k = PARTS[part].k;
     if (k === 'tehillim') setPsalms(doneParts(day).includes(k) ? [] : dayPsalms(day));
+    else if (k in RAMBAM_TRACKS) setRambam(k, marks(day).includes(k) ? [] : rambamChapters(k, day), []);
     else saveMarks(day, marks(day).includes(k) ? marks(day).filter(x => x !== k) : [...marks(day), k]);
     refresh();
 }
@@ -333,9 +354,43 @@ function togglePsalm(n) {
     setPsalms(read.includes(n) ? read.filter(x => x !== n) : [...read, n]);
     refresh();
 }
-function updatePsalmButtons() {
-    const read = readPsalms(day);
-    perekBody.querySelectorAll('.btn-psalm').forEach(b => {
+
+// רמב"ם: פרקים שנקראו במלואם, והלכות בודדות ("ספר.פרק.הלכה") מתוך פרקים שעוד לא הושלמו
+function setRambam(k, chapters, halachot) {
+    const rest = marks(day).filter(x => x !== k && !x.startsWith(k + ':'));
+    saveMarks(day, [...rest, ...(chapters.length === rambamChapters(k, day).length ? [k] : [...chapters, ...halachot].map(x => `${k}:${x}`))]);
+}
+const readChapters = k => rambamChapters(k, day).filter(c => chapterRead(k, c));
+const readHalachot = k => marks(day).filter(x => x.startsWith(k + ':') && x.split('.').length === 3).map(x => x.slice(k.length + 1));
+const halachotOf = c => [...perekBody.querySelectorAll(`.btn-halacha[data-chapter="${c}"]`)].map(b => +b.dataset.halacha);
+
+function toggleChapter(c) {
+    const k = PARTS[part].k, read = readChapters(k);
+    setRambam(k, read.includes(c) ? read.filter(x => x !== c) : [...read, c], readHalachot(k).filter(x => !x.startsWith(c + '.')));
+    refresh();
+}
+function toggleHalacha(c, v) {
+    const k = PARTS[part].k, all = halachotOf(c);
+    const read = all.filter(x => halachaRead(k, c, x) !== (x === v));      // המצב אחרי הלחיצה
+    const chapters = readChapters(k).filter(x => x !== c), others = readHalachot(k).filter(x => !x.startsWith(c + '.'));
+    if (read.length === all.length) setRambam(k, [...chapters, c], others);
+    else setRambam(k, chapters, [...others, ...read.map(x => `${c}.${x}`)]);
+    refresh();
+}
+
+function updateMarks() {
+    const k = PARTS[part].k, read = readPsalms(day);
+    perekBody.querySelectorAll('.btn-halacha').forEach(b => {
+        const done = halachaRead(k, b.dataset.chapter, b.dataset.halacha);
+        b.classList.toggle('done', done);
+        b.setAttribute('aria-pressed', done);
+    });
+    perekBody.querySelectorAll('.btn-psalm[data-chapter]').forEach(b => {
+        const c = b.dataset.chapter, done = chapterRead(k, c), all = halachotOf(c), n = all.filter(v => halachaRead(k, c, v)).length;
+        b.classList.toggle('done', done);
+        b.textContent = done ? `✓ ${chapterLabel(c)} · נקרא` : `☐ קראתי ${chapterLabel(c)}${n ? ` · ${n}/${all.length}` : ''}`;
+    });
+    perekBody.querySelectorAll('.btn-psalm[data-psalm]').forEach(b => {
         const n = +b.dataset.psalm, done = read.includes(n);
         b.classList.toggle('done', done);
         b.textContent = done ? `✓ פרק ${toGematria(n)} נקרא` : `☐ קראתי פרק ${toGematria(n)}`;

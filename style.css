@@ -1047,7 +1047,25 @@ footer {
 .part-tab.wide { grid-column: span 2; }
 #perekBody .halacha small { display: inline; font-size: 0.75em; margin: 0; padding: 0; border: 0; }   /* מראי מקומות */
 #perekBody .halacha img { display: block; max-width: 100%; margin: 0.8em auto; padding: 10px; background: #fff; border-radius: 8px; }
-.text-credit { font-family: 'Heebo', sans-serif; font-size: 0.72rem; line-height: 1.6; text-align: center; color: var(--text-dim); margin-top: 2.5em; }
+.mark-hint { font-family: 'Heebo', sans-serif; font-size: 0.8rem; line-height: 1.5; text-align: center; color: var(--text-dim); }
+.btn-halacha {
+    min-width: 38px;
+    height: 38px;
+    margin-left: 10px;
+    padding: 0 8px;
+    background: transparent;
+    border: 1px solid rgba(201,168,76,0.35);
+    border-radius: 50px;
+    color: var(--gold);
+    font-family: 'Noto Serif Hebrew', serif;
+    font-size: 1rem;
+    line-height: 1;
+    vertical-align: middle;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.btn-halacha.done { background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.5); color: var(--success); }
+.btn-halacha.done::before { content: '✓ '; font-size: 0.8em; }
 
 /* סימון פרק תהלים */
 .psalm-read { text-align: center; margin: 1em 0 2.2em; }
