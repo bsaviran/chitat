@@ -1043,6 +1043,26 @@ footer {
 #perekBody .rashi small { display: inline; font-size: 0.9em; border: 0; padding: 0; margin: 0; }
 .no-rashi .rashi { display: none; }
 
+/* תמונה בפינה הימנית של הכרטיס, בשורת הכותרת */
+#chapterContent { position: relative; }
+.part-portrait {
+    position: absolute;
+    top: -20px;
+    right: -30px;
+    width: 116px;
+    height: 144px;
+    object-fit: cover;
+    object-position: center 20%;
+    border: 2px solid var(--gold);
+    border-radius: 16px;
+    box-shadow: 0 0 0 4px rgba(201,168,76,0.12), 0 10px 30px rgba(0,0,0,0.4);
+}
+.part-portrait[hidden] { display: none; }
+@media (max-width: 600px) {
+    .part-portrait { top: -12px; right: -4px; width: 70px; height: 86px; border-radius: 12px; }
+    .part-portrait:not([hidden]) ~ .chapter-subtitle { padding: 0 72px; letter-spacing: 0.05em; line-height: 1.6; }
+}
+
 /* רמב"ם */
 .part-tab.wide { grid-column: span 2; }
 #perekBody .halacha small { display: inline; font-size: 0.75em; margin: 0; padding: 0; border: 0; }   /* מראי מקומות */

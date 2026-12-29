@@ -12,8 +12,8 @@ const perekBody = $('perekBody');
 const PARTS = [
     { k: 'chumash', name: 'חומש' },
     { k: 'tehillim', name: 'תהלים' },
-    { k: 'tanya', name: 'תניא' },
-    { k: 'hayomyom', name: 'היום יום' },
+    { k: 'tanya', name: 'תניא', img: 'alter-rebbe.jpg', alt: 'אדמו״ר הזקן' },
+    { k: 'hayomyom', name: 'היום יום', img: 'hayomyom.jpg', alt: 'הרבי מלובביץ׳' },
     { k: 'rambam3', name: 'רמב״ם · ג׳ פרקים' },
     { k: 'rambam1', name: 'רמב״ם · פרק אחד' },
 ];
@@ -245,6 +245,9 @@ async function render() {
     $('chapterSubtitle').textContent = res.subtitle;
     perekBody.className = 'body-' + PARTS[p].k;
     perekBody.innerHTML = res.html;
+    const { img, alt } = PARTS[p], portrait = $('partPortrait');     // תמונה ליד הכותרת, רק בתניא ובהיום יום
+    portrait.hidden = !img;
+    if (img) { portrait.src = `images/${img}?v=1`; portrait.alt = alt; }
     $('btnRashi').hidden = PARTS[p].k !== 'chumash';
     const prev = PARTS[p - 1], next = PARTS[p + 1];
     $('btnPrev').style.visibility = prev ? '' : 'hidden';
