@@ -1038,6 +1038,7 @@ footer {
     padding-right: 0.9em;
     margin: 0.3em 0 1.3em;
 }
+.rashi-label { color: var(--gold); font-size: 0.85em; font-weight: 700; line-height: 1.6; }
 #perekBody .rashi p { margin-bottom: 0.35em; }
 #perekBody .rashi small { display: inline; font-size: 0.9em; border: 0; padding: 0; margin: 0; }
 .no-rashi .rashi { display: none; }

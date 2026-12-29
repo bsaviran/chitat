@@ -94,7 +94,7 @@ const BUILD = {
                 if (aliyah >= 0) out += heading(`${parashaName(s.p)} · ${ALIYOT[aliyah]}`);
                 out += verseHtml(book.ch[c - 1][v - 1], v, fresh || v === 1 ? c : 0);
                 const rashi = book.rashi[c - 1][v - 1];
-                if (rashi.length) out += `<div class="rashi">${rashi.map(r => `<p>${r}</p>`).join('')}</div>`;
+                if (rashi.length) out += `<div class="rashi"><div class="rashi-label">רש״י</div>${rashi.map(r => `<p>${r}</p>`).join('')}</div>`;
                 fresh = false;
                 if (v < book.ch[c - 1].length) v++;
                 else { c++; v = 1; }
