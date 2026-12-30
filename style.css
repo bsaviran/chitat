@@ -983,12 +983,12 @@ footer {
    ========================================================= */
 
 .btn-random[hidden], .tool-btn[hidden] { display: none; }
-#loader { padding: 4rem 0; }
+#loader { padding: 4rem 0; min-height: 100vh; }   /* גובה מלא, כדי שהגלילה אל הטקסט לא תיעצר בזמן הטעינה */
 .retry-btn { margin: 1.2rem auto 0; }
 .rabbis-row { overflow: visible; }
 .month-nav-title { line-height: 1.5; min-width: 190px; }
 .month-nav-title small { display: block; font-family: 'Heebo', sans-serif; font-size: 0.75rem; font-weight: 400; color: var(--text-dim); }
-#daySection, #chapterCard { scroll-margin-top: 88px; }
+#daySection, #chapterCard, .picker-sub, .picker-subtitle, .picker-sub .general-grid { scroll-margin-top: 88px; }
 
 /* חומש / תהלים / תניא / היום יום */
 .part-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -1270,7 +1270,7 @@ footer {
     .part-tab.wide { grid-column: span 1; font-size: 0.95rem; }
     .days-header, .monthly-grid { grid-template-columns: repeat(7, 1fr); gap: 4px; }
     .month-day-card { padding: 6px 2px; min-height: 60px; }
-    #daySection, #chapterCard { scroll-margin-top: 74px; }
+    #daySection, #chapterCard, .picker-sub, .picker-subtitle, .picker-sub .general-grid { scroll-margin-top: 74px; }
 }
 
 /* מראי מקומות בפרקי אבות */

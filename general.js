@@ -144,7 +144,7 @@ function switchMode(next) {
     $('chapterCard').hidden = general && !item;
     if (!general) return render();
     $('btnToday').hidden = false;
-    if (item) openItem(item.book, item.key, true, item.auto);
+    if (item) return openItem(item.book, item.key, true, item.auto);
     else enterBook(book);
 }
 
@@ -171,6 +171,11 @@ async function enterBook(b) {
 function selectGroup(level, i) {
     paths[book] = [...paths[book].slice(0, level), i];
     drawPicker();
+    // ברמב"ם: ספר → גלילה להלכות שבו, הלכות → גלילה לפרקים. בשאר הספרים הפרקים כבר מתחת לכפתור
+    const sub = $('picker').querySelector('.picker-sub');
+    if (!sub) return;
+    const target = level ? sub.querySelector('.picker-subtitle') || sub.querySelector('.general-grid') : sub;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 const groupItems = g => g.items || g.groups.flatMap(groupItems);
@@ -310,6 +315,6 @@ function generalLink() {
     if (mode !== 'daily' || !lists[start.b].some(x => x.key === start.key)) return;
     item = { book: start.b, key: start.key };
     book = start.b;
-    switchMode('general');
+    await switchMode('general');           // הגלילה רק אחרי שהרשימה והטקסט במקומם
     scrollTo_('chapterCard');
 })();
