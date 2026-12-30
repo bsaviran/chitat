@@ -114,8 +114,8 @@ const lists = [];                          // כל הפריטים של הספר 
 // =====================
 // שמירה בדפדפן
 // =====================
-const generalReadKey = 'hitat_general_read';     // {tehillim: ["1", "20"], ...}
-const lastItemKey = 'hitat_general_last';        // "tehillim:20"
+const generalReadKey = 'chitat_general_read';     // {tehillim: ["1", "20"], ...}
+const lastItemKey = 'chitat_general_last';        // "tehillim:20"
 let generalReads = {};
 try { generalReads = JSON.parse(load(generalReadKey)) || {}; } catch (e) {}
 const readItems = b => generalReads[BOOKS[b].k] || [];

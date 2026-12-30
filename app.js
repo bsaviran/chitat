@@ -17,7 +17,7 @@ const PARTS = [
     { k: 'rambam3', name: 'רמב״ם · ג׳ פרקים' },
     { k: 'rambam1', name: 'רמב״ם · פרק אחד' },
 ];
-const HITAT = 4;                           // ארבעת הראשונים הם החת״ת; הרמב״ם נספר בנפרד
+const CHITAT = 4;                           // ארבעת הראשונים הם החת״ת; הרמב״ם נספר בנפרד
 const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const ALIYOT = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שביעי'];
 
@@ -36,14 +36,14 @@ function save(key, value) { try { localStorage.setItem(key, value); } catch (e) 
 
 // סימוני "קראתי": {"שנה-חודש-יום": ["chumash", ...]}. תהלים שנקראו חלקית: "t97" לכל פרק שנקרא.
 // רמב"ם שנקרא חלקית: "rambam3:85.7" = ספר 85 פרק ז, "rambam3:85.7.2" = הלכה ב בתוכו
-const readKey = 'hitat_read';
+const readKey = 'chitat_read';
 let reads = {};
 try { reads = JSON.parse(load(readKey)) || {}; } catch (e) {}
 const dayKey = jdn => { const h = HEB.fromJdn(jdn); return `${h.y}-${h.m}-${h.d}`; };
 const marks = jdn => reads[dayKey(jdn)] || [];
 const doneParts = jdn => marks(jdn).filter(k => PARTS.some(x => x.k === k));
-const hitatCount = jdn => PARTS.slice(0, HITAT).filter(x => marks(jdn).includes(x.k)).length;
-const rambamDone = jdn => PARTS.slice(HITAT).some(x => marks(jdn).includes(x.k));
+const chitatCount = jdn => PARTS.slice(0, CHITAT).filter(x => marks(jdn).includes(x.k)).length;
+const rambamDone = jdn => PARTS.slice(CHITAT).some(x => marks(jdn).includes(x.k));
 function saveMarks(jdn, list) {
     if (list.length) reads[dayKey(jdn)] = list;
     else delete reads[dayKey(jdn)];
@@ -62,7 +62,7 @@ const readPsalms = jdn => dayPsalms(jdn).filter(n => marks(jdn).includes('tehill
 // טעינת נתונים — כל קובץ נטען פעם אחת, רק כשצריך אותו
 // =====================
 // הקבצים נשמרים במכשיר אחרי ההורדה הראשונה. שינוי בקובץ ב-data/ מחייב להעלות את DATA_V
-const DATA_V = 1, CACHE = 'hitat-data-';
+const DATA_V = 1, CACHE = 'chitat-data-';
 const deviceCache = 'caches' in window ? caches.open(CACHE + DATA_V).catch(() => null) : null;
 if (deviceCache) caches.keys().then(all => all.filter(k => k.startsWith(CACHE) && k !== CACHE + DATA_V).forEach(k => caches.delete(k))).catch(() => {});
 
@@ -97,7 +97,7 @@ function loadPortraits() {
 
 async function saveFiles() {
     const urls = [...document.querySelectorAll('img[src], script[src], link[rel="stylesheet"]')].map(x => x.src || x.href).concat(PARTS.filter(x => x.img).map(x => new URL(portraitUrl(x.img), location.href).href));
-    const cache = await caches.open('hitat-files');
+    const cache = await caches.open('chitat-files');
     await Promise.all([...new Set(urls)].map(async u => { if (!await cache.match(u)) await cache.add(u); }));
     // גרסאות ישנות של אותם קבצים
     for (const { url } of await cache.keys()) if (url.startsWith(location.origin) && url.includes('?v=') && !urls.includes(url)) cache.delete(url);
@@ -348,18 +348,18 @@ function openToday() {
 }
 
 function refresh() {
-    const h = HEB.fromJdn(day), done = doneParts(day), n = hitatCount(day);
+    const h = HEB.fromJdn(day), done = doneParts(day), n = chitatCount(day);
     $('dayLabel').textContent = day === today ? '✦ השיעור של היום ✦' : '✦ השיעור ליום ✦';
     const d = HEB.jdnToDate(day);
     $('dayTitle').innerHTML = `${weekday(day)}<br>${dateText(day)} ${yearGematria(h.y)}<small>${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}</small>`;
-    $('dayProgress').innerHTML = n === HITAT ? '<strong>סיימת את החת״ת של היום!</strong>'
-        : n ? `נקראו <strong>${n}</strong> מתוך ${HITAT}` : 'חומש · תהלים · תניא · היום יום';
-    $('dayProgressFill').style.width = (n / HITAT * 100) + '%';
+    $('dayProgress').innerHTML = n === CHITAT ? '<strong>סיימת את החת״ת של היום!</strong>'
+        : n ? `נקראו <strong>${n}</strong> מתוך ${CHITAT}` : 'חומש · תהלים · תניא · היום יום';
+    $('dayProgressFill').style.width = (n / CHITAT * 100) + '%';
     $('btnToday').hidden = mode === 'daily' && day === today;
 
     $('partTabs').innerHTML = PARTS.map((x, i) => {
         const read = done.includes(x.k);
-        return `<button class="part-tab${i >= HITAT ? ' wide' : ''}${i === part ? ' active' : ''}${read ? ' complete' : ''}" onclick="openPart(${i})">${read ? '✓ ' : ''}${x.name}<small>${RAMBAM ? partSummary(x.k) : '&nbsp;'}</small></button>`;
+        return `<button class="part-tab${i >= CHITAT ? ' wide' : ''}${i === part ? ' active' : ''}${read ? ' complete' : ''}" onclick="openPart(${i})">${read ? '✓ ' : ''}${x.name}<small>${RAMBAM ? partSummary(x.k) : '&nbsp;'}</small></button>`;
     }).join('');
 
     const read = done.includes(PARTS[part].k);
@@ -378,11 +378,11 @@ function buildCalendar() {
     $('monthTitle').textContent = `${HEB.monthName(y, m)} ${yearGematria(y)}`;
     let html = '<div></div>'.repeat(HEB.dow(first));
     for (let i = 0; i < HEB.monthDays(y, m); i++) {
-        const jdn = first + i, n = hitatCount(jdn), d = HEB.jdnToDate(jdn);
-        html += `<button class="month-day-card${jdn === today ? ' today-month' : ''}${jdn === day ? ' selected' : ''}${n === HITAT ? ' complete' : ''}" onclick="openDay(${jdn})">
+        const jdn = first + i, n = chitatCount(jdn), d = HEB.jdnToDate(jdn);
+        html += `<button class="month-day-card${jdn === today ? ' today-month' : ''}${jdn === day ? ' selected' : ''}${n === CHITAT ? ' complete' : ''}" onclick="openDay(${jdn})">
             <div class="month-day-num">${toGematria(i + 1)}</div>
             <div class="month-day-range">${d.getDate()}.${d.getMonth() + 1}</div>
-            <div class="month-done-progress${n ? ' has-progress' : ''}">${n === HITAT ? '✓' : `${n}/${HITAT}`}</div>
+            <div class="month-done-progress${n ? ' has-progress' : ''}">${n === CHITAT ? '✓' : `${n}/${CHITAT}`}</div>
             <div class="month-done-progress${rambamDone(jdn) ? ' has-progress' : ''}">רמב״ם</div>
         </button>`;
     }
@@ -498,13 +498,13 @@ function clearMonthReads(k) {
 // רש"י
 // =====================
 function applyRashi() {
-    const on = load('hitat_rashi') !== 'off';
+    const on = load('chitat_rashi') !== 'off';
     document.documentElement.classList.toggle('no-rashi', !on);
     $('btnRashi').classList.toggle('active', on);
     $('btnRashi').setAttribute('aria-pressed', on);
 }
 function toggleRashi() {
-    save('hitat_rashi', load('hitat_rashi') === 'off' ? 'on' : 'off');
+    save('chitat_rashi', load('chitat_rashi') === 'off' ? 'on' : 'off');
     applyRashi();
 }
 applyRashi();
@@ -523,7 +523,7 @@ function applyTheme(theme) {
 function toggleTheme() {
     const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
     applyTheme(next);
-    save('hitat_theme', next);
+    save('chitat_theme', next);
 }
 applyTheme(document.documentElement.dataset.theme);
 
@@ -531,7 +531,7 @@ applyTheme(document.documentElement.dataset.theme);
 // גודל טקסט
 // =====================
 const TEXT_SCALES = [0.85, 1, 1.15, 1.3, 1.5, 1.75];
-let textScaleIndex = parseInt(load('hitat_text_scale'), 10);
+let textScaleIndex = parseInt(load('chitat_text_scale'), 10);
 if (!TEXT_SCALES[textScaleIndex]) textScaleIndex = 1;
 
 function applyTextScale() {
@@ -542,7 +542,7 @@ function applyTextScale() {
 function changeTextScale(dir) {
     if (!TEXT_SCALES[textScaleIndex + dir]) return;
     textScaleIndex += dir;
-    save('hitat_text_scale', String(textScaleIndex));
+    save('chitat_text_scale', String(textScaleIndex));
     applyTextScale();
 }
 applyTextScale();
@@ -579,8 +579,8 @@ history.scrollRestoration = 'manual';
     const start = valid ? HEB.toJdn(y, m, d) : today;
     const p = PARTS.findIndex(x => x.k === params.get('part'));
     // בכניסה לאפליקציה: הספר מהקישור, ואם אין — הראשון בחת״ת שעוד לא נקרא, ואחריו הרמב״ם
-    const next = PARTS.findIndex((x, i) => i < HITAT && !doneParts(start).includes(x.k));
-    part = p >= 0 ? p : next >= 0 ? next : rambamDone(start) ? 0 : HITAT;
+    const next = PARTS.findIndex((x, i) => i < CHITAT && !doneParts(start).includes(x.k));
+    part = p >= 0 ? p : next >= 0 ? next : rambamDone(start) ? 0 : CHITAT;
     setDay(start);
     if (p >= 0 && valid) scrollTo_('chapterCard');
 })();
