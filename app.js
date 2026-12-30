@@ -61,11 +61,29 @@ const readPsalms = jdn => dayPsalms(jdn).filter(n => marks(jdn).includes('tehill
 // =====================
 // טעינת נתונים — כל קובץ נטען פעם אחת, רק כשצריך אותו
 // =====================
+// הקבצים נשמרים במכשיר אחרי ההורדה הראשונה. שינוי בקובץ ב-data/ מחייב להעלות את DATA_V
+const DATA_V = 1, CACHE = 'hitat-data-';
+const deviceCache = 'caches' in window ? caches.open(CACHE + DATA_V).catch(() => null) : null;
+if (deviceCache) caches.keys().then(all => all.filter(k => k.startsWith(CACHE) && k !== CACHE + DATA_V).forEach(k => caches.delete(k))).catch(() => {});
+
+async function fetchData(name) {
+    const url = `data/${name}.json?v=${DATA_V}`, cache = await deviceCache;
+    const saved = cache && await cache.match(url).catch(() => null);
+    if (saved) return saved.json();
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
+    if (cache) cache.put(url, r.clone()).catch(() => {});
+    return r.json();
+}
 const files = {};
-function data(name) {
-    return files[name] ??= fetch(`data/${name}.json?v=1`)
-        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .catch(e => { delete files[name]; throw e; });
+const data = name => files[name] ??= fetchData(name).catch(e => { delete files[name]; throw e; });
+const prefetch = names => names.forEach(n => data(n).catch(() => {}));
+
+// כל חלקי היום יורדים ברקע מיד אחרי שהשיעור הראשון מוצג, כדי שהמעבר ביניהם יהיה מיידי
+function prefetchDay(jdn) {
+    prefetch(['tehillim', 'hayomyom', 'tanya', 'avot',
+        ...PARASHA.forDay(jdn).map(s => `chumash-${PARASHOT.parashot[s.p[0]].b}`),
+        ...Object.values(RAMBAM_TRACKS).flatMap(t => rambamForDay(jdn, RAMBAM, t).map(([b]) => `rambam-${b}`))]);
 }
 
 // =====================
@@ -241,6 +259,7 @@ async function render() {
         if (mode === 'daily' && jdn === day && p === part) refresh();
         res = await BUILD[PARTS[p].k](jdn);
     } catch (e) { res = null; }
+    if (res) prefetchDay(jdn);
     if (mode !== 'daily' || jdn !== day || p !== part) return;        // בינתיים נבחר שיעור אחר
     const prev = PARTS[p - 1], next = PARTS[p + 1];
     if (showReading(res, PARTS[p], prev && `${prev.name} ◀`, next && `▶ ${next.name}`, `${p + 1} / ${PARTS.length}`)) updateMarks();

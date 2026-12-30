@@ -180,6 +180,10 @@ async function enterBook(b) {
 function selectGroup(level, i) {
     paths[book] = [...paths[book].slice(0, level), i];
     drawPicker();
+    // הקובץ של הקבוצה שנבחרה יורד כבר עכשיו, לפני שבוחרים פרק
+    const first = lists[book].find(x => paths[book].every((n, l) => x.path[l] === n)).key;
+    if (BOOKS[book].k === 'rambam') prefetch([`rambam-${first.split('.')[0]}`]);
+    if (BOOKS[book].k === 'chumash') prefetch([`chumash-${PARASHOT.parashot[first].b}`]);
     // ברמב"ם: ספר → גלילה להלכות שבו, הלכות → גלילה לפרקים. בשאר הספרים הפרקים כבר מתחת לכפתור
     const sub = $('picker').querySelector('.picker-sub');
     if (!sub) return;
