@@ -170,11 +170,17 @@ async function selectBook(b) {
     if (book === b) drawGeneral();
 }
 
-// לחיצה על ספר פותחת מיד את הפרק הראשון שלו. בלי גלילה, כדי שבחירת הפרק תישאר מול העיניים
+// כניסה לספר פותחת מיד את הפרק הראשון שלו, בלי לגלול אל הטקסט
 async function enterBook(b) {
     if (item && item.book === b && book === b) return;
     await selectBook(b);
     if (mode === 'general' && book === b && lists[b]) openItem(b, lists[b][0].key, true, true);
+}
+
+// לחיצה על ספר בתפריט: נכנסים אליו וגוללים לרשימת הפרקים שלו
+async function pickBook(b) {
+    await enterBook(b);
+    if (mode === 'general' && book === b) scrollTo_('picker');
 }
 
 function selectGroup(level, i) {
@@ -196,7 +202,7 @@ const groupItems = g => g.items || g.groups.flatMap(groupItems);
 function drawGeneral(keepResume) {
     $('bookTabs').innerHTML = BOOKS.map((x, i) => {
         const n = readItems(i).length;
-        return `<button class="part-tab${i === book ? ' active' : ''}${x.total && n === x.total ? ' complete' : ''}" onclick="enterBook(${i})">${x.name}<small>${n ? `${n}/${x.total || ''}` : x.total ? `${x.total} ${x.unit}` : '&nbsp;'}</small></button>`;
+        return `<button class="part-tab${i === book ? ' active' : ''}${x.total && n === x.total ? ' complete' : ''}" onclick="pickBook(${i})">${x.name}<small>${n ? `${n}/${x.total || ''}` : x.total ? `${x.total} ${x.unit}` : '&nbsp;'}</small></button>`;
     }).join('');
     const { total, unit } = BOOKS[book], n = readItems(book).length;
     $('bookProgress').innerHTML = !total ? '&nbsp;' : n === total ? '<strong>סיימת את כל הספר!</strong>' : `נקראו <strong>${n}</strong> מתוך ${total} ${unit}`;
