@@ -87,6 +87,29 @@ function prefetchDay(jdn) {
 }
 
 // =====================
+// תמונות וקבצים: יורדים מראש ונשמרים במכשיר (ראו sw.js)
+// =====================
+const portraitUrl = img => `images/${img}?v=1`;
+let portraits = [];         // נטענות אחרי שהשיעור הראשון מוצג, כדי לא לעכב אותו
+function loadPortraits() {
+    if (!portraits.length) portraits = PARTS.filter(x => x.img).map(x => Object.assign(new Image(), { src: portraitUrl(x.img) }));
+}
+
+async function saveFiles() {
+    const urls = [...document.querySelectorAll('img[src], script[src], link[rel="stylesheet"]')].map(x => x.src || x.href).concat(PARTS.filter(x => x.img).map(x => new URL(portraitUrl(x.img), location.href).href));
+    const cache = await caches.open('hitat-files');
+    await Promise.all([...new Set(urls)].map(async u => { if (!await cache.match(u)) await cache.add(u); }));
+    // גרסאות ישנות של אותם קבצים
+    for (const { url } of await cache.keys()) if (url.startsWith(location.origin) && url.includes('?v=') && !urls.includes(url)) cache.delete(url);
+}
+if ('serviceWorker' in navigator && 'caches' in window) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+        setTimeout(() => saveFiles().catch(() => {}), 3000);
+    });
+}
+
+// =====================
 // תיאור השיעור
 // =====================
 const dateText = jdn => { const h = HEB.fromJdn(jdn); return `${gershayim(toGematria(h.d))} ${HEB.monthName(h.y, h.m)}`; };
@@ -259,7 +282,7 @@ async function render() {
         if (mode === 'daily' && jdn === day && p === part) refresh();
         res = await BUILD[PARTS[p].k](jdn);
     } catch (e) { res = null; }
-    if (res) prefetchDay(jdn);
+    if (res) setTimeout(() => { loadPortraits(); prefetchDay(jdn); });
     if (mode !== 'daily' || jdn !== day || p !== part) return;        // בינתיים נבחר שיעור אחר
     const prev = PARTS[p - 1], next = PARTS[p + 1];
     if (showReading(res, PARTS[p], prev && `${prev.name} ◀`, next && `▶ ${next.name}`, `${p + 1} / ${PARTS.length}`)) updateMarks();
@@ -285,7 +308,7 @@ function showReading(res, { k, img, alt }, prev, next, counter) {
     perekBody.innerHTML = res.html;
     const portrait = $('partPortrait');     // תמונה ליד הכותרת, רק בתניא ובהיום יום
     portrait.hidden = !img;
-    if (img) { portrait.src = `images/${img}?v=1`; portrait.alt = alt; }
+    if (img) { portrait.src = portraitUrl(img); portrait.alt = alt; }
     $('btnRashi').hidden = k !== 'chumash';
     $('btnPrev').style.visibility = prev ? '' : 'hidden';
     $('btnNext').style.visibility = next ? '' : 'hidden';
