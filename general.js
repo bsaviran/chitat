@@ -84,7 +84,8 @@ const BOOKS = [
             const chapter = (await data(`rambam-${b}`))[c - 1];
             return {
                 title: b < 3 ? chapterLabel(key) : `${name} ${chapterLabel(key)}`, subtitle: `רמב״ם · ${sefer}`,
-                html: chapter.map((h, i) => h && `<p class="halacha"><span class="verse-num">${toGematria(i + 1)}</span>${h}</p>`).join(''),
+                html: '<p class="mark-hint">לחיצה על אות ההלכה מסמנת שקראת אותה</p>' + chapter.map((h, i) => h &&
+                    `<p class="halacha"><button class="btn-halacha" data-halacha="${i + 1}" onclick="toggleItemHalacha(${i + 1})">${toGematria(i + 1)}</button>${h}</p>`).join(''),
             };
         },
     },
@@ -115,6 +116,14 @@ const lastItemKey = 'hitat_general_last';        // "tehillim:20"
 let generalReads = {};
 try { generalReads = JSON.parse(load(generalReadKey)) || {}; } catch (e) {}
 const readItems = b => generalReads[BOOKS[b].k] || [];
+// הלכות בודדות ברמב"ם, רק בפרקים שעוד לא הושלמו: {"17.1": [1, 3], ...}
+const HALACHOT = 'rambam_halachot';
+const partHalachot = key => generalReads[HALACHOT]?.[key] || [];
+function setHalachot(key, list) {
+    const all = { ...generalReads[HALACHOT] };
+    if (list.length) all[key] = list; else delete all[key];
+    generalReads[HALACHOT] = all;
+}
 
 async function loadTree(b) {
     await loadSchedules();
@@ -180,7 +189,7 @@ function selectGroup(level, i) {
 
 const groupItems = g => g.items || g.groups.flatMap(groupItems);
 
-function drawGeneral() {
+function drawGeneral(keepResume) {
     $('bookTabs').innerHTML = BOOKS.map((x, i) => {
         const n = readItems(i).length;
         return `<button class="part-tab${i === book ? ' active' : ''}${x.total && n === x.total ? ' complete' : ''}" onclick="enterBook(${i})">${x.name}<small>${n ? `${n}/${x.total || ''}` : x.total ? `${x.total} ${x.unit}` : '&nbsp;'}</small></button>`;
@@ -189,7 +198,7 @@ function drawGeneral() {
     $('bookProgress').innerHTML = !total ? '&nbsp;' : n === total ? '<strong>סיימת את כל הספר!</strong>' : `נקראו <strong>${n}</strong> מתוך ${total} ${unit}`;
     $('bookProgressFill').style.width = (total ? n / total * 100 : 0) + '%';
     drawPicker();
-    drawResume();
+    if (!keepResume) drawResume();
 }
 
 function drawPicker() {
@@ -211,7 +220,7 @@ function drawPicker() {
     }
     if (level && group.items[0].label !== group.name) html += `<div class="picker-subtitle">${group.name}</div>`;
     html += `<div class="general-grid${BOOKS[book].wide || group.items.every(x => x.wide) ? ' names' : ''}">` + group.items.map(x =>
-        `<button class="general-chapter-btn${x.wide && !group.items.every(y => y.wide) ? ' wide' : ''}${read.has(x.key) ? ' done' : ''}${item && item.key === x.key && item.book === book ? ' reading' : ''}" title="${x.name}" onclick="openItem(book, '${x.key}')">${x.label}</button>`).join('') + '</div>' + '</div>'.repeat(level);
+        `<button class="general-chapter-btn${x.wide && !group.items.every(y => y.wide) ? ' wide' : ''}${read.has(x.key) ? ' done' : BOOKS[book].k === 'rambam' && partHalachot(x.key).length ? ' partial' : ''}${item && item.key === x.key && item.book === book ? ' reading' : ''}" title="${x.name}" onclick="openItem(book, '${x.key}')">${x.label}</button>`).join('') + '</div>' + '</div>'.repeat(level);
     $('picker').innerHTML = html;
 }
 
@@ -241,8 +250,34 @@ async function openItem(b, key, noScroll, auto) {
     const i = found ? lists[b].indexOf(found) : -1, n = found ? lists[b].length : 0;
     const part = PARTS.find(x => x.k === BOOKS[b].k) || { k: BOOKS[b].k };
     if (showReading(res, part, i > 0 && 'הקודם ◀', i < n - 1 && '▶ הבא', `${i + 1} / ${n}`)) {
-        showMarkButton(readItems(b).includes(key), 'קראתי');
+        showItemMarks();
     }
+}
+
+// כפתור "קראתי" של הפרק, וברמב"ם גם סימון על כל הלכה
+function showItemMarks() {
+    const { book: b, key } = item, done = readItems(b).includes(key), buttons = perekBody.querySelectorAll('.btn-halacha');
+    const part = buttons.length ? partHalachot(key) : [];
+    showMarkButton(done, !buttons.length ? 'קראתי' : 'קראתי את כל הפרק' + (part.length ? ` · ${part.length}/${buttons.length}` : ''));
+    buttons.forEach(x => {
+        const read = done || part.includes(+x.dataset.halacha);
+        x.classList.toggle('done', read);
+        x.setAttribute('aria-pressed', read);
+    });
+}
+
+function toggleItemHalacha(v) {
+    const { book: b, key } = item, k = BOOKS[b].k, chapters = readItems(b).filter(x => x !== key);
+    const all = [...perekBody.querySelectorAll('.btn-halacha')].map(x => +x.dataset.halacha);
+    const before = readItems(b).includes(key) ? all : partHalachot(key);
+    const read = all.filter(x => before.includes(x) !== (x === v));      // המצב אחרי הלחיצה
+    const full = read.length === all.length;
+    generalReads[k] = full ? [...chapters, key] : chapters;
+    setHalachot(key, full ? [] : read);
+    save(generalReadKey, JSON.stringify(generalReads));
+    saveLast();
+    showItemMarks();
+    drawGeneral(true);       // בלי להעלים את "המשך קריאה", כדי שהטקסט לא יזוז מתחת לאצבע
 }
 
 function saveLast() {
@@ -258,17 +293,19 @@ function stepItem(dir) {
 function toggleItem() {
     const { book: b, key } = item, read = readItems(b);
     generalReads[BOOKS[b].k] = read.includes(key) ? read.filter(x => x !== key) : [...read, key];
+    if (BOOKS[b].k === 'rambam') setHalachot(key, []);
     save(generalReadKey, JSON.stringify(generalReads));
     saveLast();
-    showMarkButton(readItems(b).includes(key), 'קראתי');
+    showItemMarks();
     drawGeneral();
 }
 
 function clearBook() {
     if (!confirm(`למחוק את כל הסימונים של ${BOOKS[book].name} בקריאה הכללית?`)) return;
     delete generalReads[BOOKS[book].k];
+    if (BOOKS[book].k === 'rambam') delete generalReads[HALACHOT];
     save(generalReadKey, JSON.stringify(generalReads));
-    if (item) showMarkButton(readItems(item.book).includes(item.key), 'קראתי');
+    if (item) showItemMarks();
     drawGeneral();
 }
 

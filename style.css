@@ -1340,3 +1340,6 @@ footer {
     .maala-body { padding: 1.2rem 1.1rem 1.4rem; font-size: 1.02rem; }
     .maala-portrait { float: none; width: 200px; margin: 0 auto 1.2rem; }
 }
+
+/* פרק ברמב״ם שסומנו בו חלק מההלכות */
+.general-chapter-btn.partial:not(.reading) { border: 1px dashed var(--success); }
