@@ -497,9 +497,9 @@ document.querySelector('.logo').addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); }
 });
 
-// נשלח רק הקישור: לחלק הפתוח, ואם נבחר יום אחר — גם ליום
+// נשלח רק הקישור: היום — לעמוד הראשי; ביום אחר — ליום ולחלק הפתוח
 function shareToWhatsapp() {
-    const link = mode === 'general' ? generalLink() : `${window.location.origin}${window.location.pathname}?part=${PARTS[part].k}${day === today ? '' : `&date=${dayKey(day)}`}`;
+    const link = mode === 'general' ? generalLink() : `${window.location.origin}${window.location.pathname}${day === today ? '' : `?part=${PARTS[part].k}&date=${dayKey(day)}`}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(link)}`, '_blank');
 }
 
@@ -508,7 +508,9 @@ document.addEventListener('visibilitychange', () => {
     if (!document.hidden && mode === 'daily' && HEB.dateToJdn(new Date()) !== today) goHome();
 });
 
-// פתיחה מקישור: ?part=tanya&date=5787-10-19 (שנה־חודש־יום עבריים)
+// פתיחה מקישור: ?part=tanya&date=5787-10-19 (שנה־חודש־יום עבריים).
+// תמיד נפתחים בראש העמוד הראשי; רק קישור ליום מסוים גולל אל השיעור
+history.scrollRestoration = 'manual';
 (() => {
     const params = new URLSearchParams(window.location.search);
     const [y, m, d] = (params.get('date') || '').split('-').map(Number);
@@ -519,5 +521,5 @@ document.addEventListener('visibilitychange', () => {
     const next = PARTS.findIndex((x, i) => i < HITAT && !doneParts(start).includes(x.k));
     part = p >= 0 ? p : next >= 0 ? next : rambamDone(start) ? 0 : HITAT;
     setDay(start);
-    if (p >= 0) scrollTo_('chapterCard');
+    if (p >= 0 && valid) scrollTo_('chapterCard');
 })();
