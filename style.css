@@ -1343,3 +1343,9 @@ footer {
 
 /* פרק ברמב״ם שסומנו בו חלק מההלכות */
 .general-chapter-btn.partial:not(.reading) { border: 1px dashed var(--success); }
+
+/* בחירת הספר לניקוי סימונים, מעל הלוח החודשי */
+.clear-panel { max-width: 560px; margin: 0 auto 1.4rem; padding: 1rem; text-align: center; border: 1px solid rgba(220,38,38,0.3); border-radius: 16px; }
+.clear-panel p { margin-bottom: 0.8rem; font-size: 0.9rem; color: var(--text-dim); }
+.clear-panel .picker-level { margin-bottom: 0; }
+.clear-panel .picker-chip:disabled { opacity: 0.35; cursor: default; border-color: rgba(201,168,76,0.3); }

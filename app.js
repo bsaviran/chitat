@@ -364,6 +364,7 @@ function buildCalendar() {
         </button>`;
     }
     $('monthlyGrid').innerHTML = html;
+    drawClearPanel();
 }
 $('daysHeader').innerHTML = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'].map(x => `<div class="day-header-cell">${x}</div>`).join('');
 
@@ -444,10 +445,28 @@ function updateMarks() {
     });
 }
 
-function clearMonthReads() {
-    const { y, m } = view;
-    if (!confirm(`למחוק את כל הסימונים של ${HEB.monthName(y, m)} ${yearGematria(y)}?`)) return;
-    Object.keys(reads).filter(k => k.startsWith(`${y}-${m}-`)).forEach(k => delete reads[k]);
+// ניקוי סימונים של החודש שמוצג בלוח: ספר אחד או הכול
+const markOf = k => x => x === k || x.startsWith(k + ':') || (k === 'tehillim' && /^t\d+$/.test(x));
+const monthKeys = () => Object.keys(reads).filter(d => d.startsWith(`${view.y}-${view.m}-`));
+
+function toggleClearPanel() {
+    $('clearPanel').hidden = !$('clearPanel').hidden;
+    $('btnClear').setAttribute('aria-expanded', !$('clearPanel').hidden);
+    drawClearPanel();
+}
+function drawClearPanel() {
+    if ($('clearPanel').hidden) return;
+    const all = monthKeys().flatMap(d => reads[d]);
+    const chip = (k, name) => `<button class="picker-chip" ${(k ? all.some(markOf(k)) : all.length) ? '' : 'disabled'} onclick="clearMonthReads('${k}')">${name}</button>`;
+    $('clearPanel').innerHTML = `<p>מה לנקות מחודש ${HEB.monthName(view.y, view.m)}?</p><div class="picker-level">${PARTS.map(x => chip(x.k, x.name)).join('')}${chip('', 'הכול')}</div>`;
+}
+function clearMonthReads(k) {
+    const month = `${HEB.monthName(view.y, view.m)} ${yearGematria(view.y)}`, name = k && PARTS.find(x => x.k === k).name;
+    if (!confirm(k ? `למחוק את הסימונים של ${name} בחודש ${month}?` : `למחוק את כל הסימונים של ${month}?`)) return;
+    monthKeys().forEach(d => {
+        const rest = k ? reads[d].filter(x => !markOf(k)(x)) : [];
+        if (rest.length) reads[d] = rest; else delete reads[d];
+    });
     save(readKey, JSON.stringify(reads));
     refresh();
 }

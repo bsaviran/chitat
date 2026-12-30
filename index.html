@@ -34,7 +34,7 @@
         } catch (e) {}
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Hebrew:wght@300;400;700;900&family=Heebo:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
@@ -199,8 +199,9 @@
             <div class="ornament-divider"><span>✦ ✦ ✦</span></div>
             <div class="calendar-head">
                 <p class="daily-label">✦ לוח חת״ת ✦</p>
-                <button class="btn-clear-reads" onclick="clearMonthReads()">נקה סימוני החודש</button>
+                <button class="btn-clear-reads" id="btnClear" aria-expanded="false" aria-controls="clearPanel" onclick="toggleClearPanel()">נקה סימונים</button>
             </div>
+            <div class="clear-panel" id="clearPanel" hidden></div>
             <div class="month-nav">
                 <button class="month-nav-btn" onclick="changeMonth(-1)" aria-label="החודש הקודם" title="החודש הקודם">›</button>
                 <div class="month-nav-title" id="monthTitle"></div>
@@ -216,7 +217,7 @@
     </footer>
 
     <script src="calendar.js?v=2"></script>
-    <script src="app.js?v=10"></script>
+    <script src="app.js?v=11"></script>
     <script src="general.js?v=9"></script>
 </body>
 </html>
